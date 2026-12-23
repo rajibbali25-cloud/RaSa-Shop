@@ -1,0 +1,12 @@
+{
+  "projectId": "rasa-shop",
+  "appId": "1:289120450573:web:e7acd52285c292f382fd44",
+  "apiKey": "AIzaSyAwZs_q5ydRgJRmFJAwKrFLuhOmCXLcH-c",
+  "authDomain": "rasa-shop.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "rasa-shop.firebasestorage.app",
+  "messagingSenderId": "289120450573",
+  "measurementId": "",
+  "oAuthClientId": "",
+  "recaptchaSiteKey": ""
+}

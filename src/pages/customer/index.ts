@@ -1,0 +1,1 @@
+export { CustomerAccountPage } from './CustomerAccountPage';

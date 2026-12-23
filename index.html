@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RaSa Shop - Everything Products You Love</title>
+    <meta name="description" content="RaSa Shop is Bangladesh's premier shopping platform with direct global sourcing, fast delivery, bKash/Nagad/Rocket payments, Cash on Delivery, and full order tracking." />
+    <meta property="og:title" content="RaSa Shop - Everything Products You Love" />
+    <meta property="og:description" content="RaSa Shop is Bangladesh's premier shopping platform with direct global sourcing, fast delivery, bKash/Nagad/Rocket payments, Cash on Delivery, and full order tracking." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem('rasa_theme');
+          if (savedTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

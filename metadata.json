@@ -1,0 +1,6 @@
+{
+  "name": "RaSa Shop - Everything Products You Love",
+  "description": "RaSa Shop is Bangladesh's premier shopping platform with direct global sourcing, fast delivery, bKash/Nagad/Rocket payments, Cash on Delivery, and full order tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

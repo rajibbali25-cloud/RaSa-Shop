@@ -1,0 +1,464 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator account record used to verify admin RBAC access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer profile & saved delivery addresses stored in Firestore without role/password fields.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 254 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "division": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "district": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "thana": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "address": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "photo": { "type": "string", "minLength": 0, "maxLength": 350000 },
+        "emailVerified": { "type": "boolean" },
+        "savedAddresses": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "object" }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "phone", "savedAddresses", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront product category and nested subcategories.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "nameBn": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "image": { "type": "string", "minLength": 0, "maxLength": 350000 },
+        "iconName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "iconUrl": { "type": "string", "minLength": 0, "maxLength": 350000 },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "productCount": { "type": "number", "minimum": 0 },
+        "subcategories": { "type": "array", "maxItems": 50, "items": { "type": "object" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "nameBn", "slug", "iconName", "productCount", "subcategories", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Authoritative storefront product catalog item with pricing, stock, and variants.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "nameBn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "descriptionBn": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "regularPrice": { "type": "number", "minimum": 0 },
+        "discountPrice": { "type": "number", "minimum": 0 },
+        "discountPercentage": { "type": "number", "minimum": 0, "maximum": 100 },
+        "rating": { "type": "number", "minimum": 0, "maximum": 5 },
+        "reviewsCount": { "type": "number", "minimum": 0 },
+        "stock": { "type": "number", "minimum": 0 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "categoryBn": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "subcategory": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "subcategoryBn": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "images": { "type": "array", "maxItems": 12, "items": { "type": "string" } },
+        "videos": { "type": "array", "maxItems": 6, "items": { "type": "string" } },
+        "specifications": { "type": "array", "maxItems": 30, "items": { "type": "object" } },
+        "sizes": { "type": "array", "maxItems": 25, "items": { "type": "string" } },
+        "sizeVariants": { "type": "array", "maxItems": 25, "items": { "type": "object" } },
+        "colors": { "type": "array", "maxItems": 20, "items": { "type": "object" } },
+        "inStock": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "isFlashSale": { "type": "boolean" },
+        "flashSaleEnds": { "type": "string", "maxLength": 64 },
+        "isTrending": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "isNewArrival": { "type": "boolean" },
+        "isRecommended": { "type": "boolean" },
+        "warranty": { "type": "string", "maxLength": 120 },
+        "warrantyBn": { "type": "string", "maxLength": 120 },
+        "sourceOrigin": { "type": "string", "maxLength": 120 },
+        "weightKg": { "type": "number", "minimum": 0 },
+        "soldCount": { "type": "number", "minimum": 0 },
+        "soldPercentage": { "type": "number", "minimum": 0, "maximum": 100 },
+        "isSpecialOffer": { "type": "boolean" },
+        "specialOfferBadge": { "type": "string", "maxLength": 64 },
+        "specialOfferBadgeBn": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "nameBn", "slug", "regularPrice", "discountPrice",
+        "discountPercentage", "rating", "reviewsCount", "stock", "sku",
+        "brand", "category", "images", "specifications", "inStock",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "TopCategoryProduct": {
+      "title": "TopCategoryProduct",
+      "description": "Featured circular quick-shop top category strip item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nameBn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price": { "type": "number", "minimum": 0 },
+        "sku": { "type": "string", "maxLength": 64 },
+        "categorySlug": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 350000 },
+        "badge": { "type": "string", "maxLength": 64 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "nameBn", "price", "categorySlug", "imageUrl", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount code definition.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "value": { "type": "number", "minimum": 0 },
+        "minOrder": { "type": "number", "minimum": 0 },
+        "maxDiscount": { "type": "number", "minimum": 0 },
+        "expiryDate": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "active": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 300 },
+        "descriptionBn": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountType", "value", "minOrder", "expiryDate", "active", "updatedAt"]
+    },
+    "ShoppingCart": {
+      "title": "ShoppingCart",
+      "description": "User-owned persistent shopping cart.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "array", "maxItems": 50, "items": { "type": "object" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "items", "updatedAt"]
+    },
+    "Wishlist": {
+      "title": "Wishlist",
+      "description": "User-owned saved product wishlist.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productIds": { "type": "array", "maxItems": 100, "items": { "type": "string" } },
+        "wishlistAddedAt": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productIds", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record with immutable pricing after creation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Confirmed", "Processing", "Shipped", "Out for Delivery", "Delivered", "Cancelled", "Returned"]
+        },
+        "customer": { "type": "object" },
+        "items": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "type": "object" } },
+        "subtotal": { "type": "number", "minimum": 0 },
+        "discount": { "type": "number", "minimum": 0 },
+        "couponCode": { "type": "string", "maxLength": 32 },
+        "deliveryCharge": { "type": "number", "minimum": 0 },
+        "totalAmount": { "type": "number", "minimum": 0 },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Pending Verification", "Due on Delivery"] },
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "courierDetails": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "orderNumber", "userId", "date", "status", "customer",
+        "items", "subtotal", "discount", "deliveryCharge", "totalAmount",
+        "paymentMethod", "paymentStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer product review and star rating.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "rating": { "type": "number", "minimum": 1, "maximum": 5 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "verifiedBuyer": { "type": "boolean" },
+        "photos": { "type": "array", "maxItems": 4, "items": { "type": "string" } },
+        "helpfulCount": { "type": "number", "minimum": 0 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "userId", "userName", "city", "rating", "date", "comment", "verifiedBuyer", "helpfulCount", "createdAt", "updatedAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Global storefront branding, delivery rates, banners, payment & social settings.",
+      "type": "object",
+      "properties": {
+        "websiteLogo": { "type": "string", "maxLength": 350000 },
+        "websiteLogoText": { "type": "string", "maxLength": 80 },
+        "footerLogo": { "type": "string", "maxLength": 350000 },
+        "footerLogoText": { "type": "string", "maxLength": 80 },
+        "paymentMethods": { "type": "array", "maxItems": 20, "items": { "type": "object" } },
+        "socialMediaLinks": { "type": "array", "maxItems": 30, "items": { "type": "object" } },
+        "insideDhakaDelivery": { "type": "number", "minimum": 0 },
+        "outsideDhakaDelivery": { "type": "number", "minimum": 0 },
+        "freeShippingThreshold": { "type": "number", "minimum": 0 },
+        "announcementEn": { "type": "string", "maxLength": 300 },
+        "announcementBn": { "type": "string", "maxLength": 300 },
+        "hotline": { "type": "string", "maxLength": 40 },
+        "heroBannerImage": { "type": "string", "maxLength": 350000 },
+        "heroBannerButtonText": { "type": "string", "maxLength": 80 },
+        "heroBannerButtonTextBn": { "type": "string", "maxLength": 80 },
+        "heroBannerButtonUrl": { "type": "string", "maxLength": 200 },
+        "bannerSlides": { "type": "array", "maxItems": 10, "items": { "type": "object" } },
+        "specialOfferProductIds": { "type": "array", "maxItems": 100, "items": { "type": "string" } },
+        "socialLinks": { "type": "object" },
+        "footerEmail": { "type": "string", "maxLength": 254 },
+        "footerPhone": { "type": "string", "maxLength": 40 },
+        "footerAddressEn": { "type": "string", "maxLength": 300 },
+        "footerAddressBn": { "type": "string", "maxLength": 300 },
+        "getAppUrl": { "type": "string", "maxLength": 500 },
+        "mobileAppUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["insideDhakaDelivery", "outsideDhakaDelivery", "freeShippingThreshold", "updatedAt"]
+    },
+    "OrderNotification": {
+      "title": "OrderNotification",
+      "description": "User-scoped order status and price-drop alert notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["order", "price-drop"] },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productSlug": { "type": "string", "maxLength": 200 },
+        "oldStatus": { "type": "string", "maxLength": 32 },
+        "newStatus": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "oldPrice": { "type": "number", "minimum": 0 },
+        "newPrice": { "type": "number", "minimum": 0 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "timestamp": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "orderId", "orderNumber", "newStatus", "title", "message", "timestamp", "read", "createdAt", "updatedAt"]
+    },
+    "CustomerChatConversation": {
+      "title": "CustomerChatConversation",
+      "description": "Customer-to-Admin live support conversation thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "customerEmail": { "type": "string", "maxLength": 254 },
+        "customerAvatar": { "type": "string", "maxLength": 350000 },
+        "lastMessage": { "type": "string", "maxLength": 1000 },
+        "lastMessageTime": { "type": "string", "maxLength": 64 },
+        "unreadAdminCount": { "type": "number", "minimum": 0 },
+        "unreadCustomerCount": { "type": "number", "minimum": 0 },
+        "online": { "type": "boolean" },
+        "messages": { "type": "array", "maxItems": 200, "items": { "type": "object" } },
+        "ordersCount": { "type": "number", "minimum": 0 },
+        "totalSpent": { "type": "number", "minimum": 0 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "customerId", "customerName", "lastMessage", "lastMessageTime", "unreadAdminCount", "unreadCustomerCount", "messages", "createdAt", "updatedAt"]
+    },
+    "OrderInternalNote": {
+      "title": "OrderInternalNote",
+      "description": "Admin-only internal fulfillment and verification notes attached to a specific order, hidden from customers.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "note": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderNumber", "note", "updatedByUid", "updatedByEmail", "createdAt", "updatedAt"]
+    },
+    "ProductCost": {
+      "title": "ProductCost",
+      "description": "Admin-only private unit purchase price per product, strictly hidden from customers.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "maxLength": 64 },
+        "productName": { "type": "string", "maxLength": 200 },
+        "purchasePrice": { "type": "number", "minimum": 0, "maximum": 100000000 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "purchasePrice", "updatedByUid", "updatedByEmail", "createdAt", "updatedAt"]
+    },
+    "BusinessExpense": {
+      "title": "BusinessExpense",
+      "description": "Admin-only recorded business operating expenses and product purchase entries.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Product Purchase",
+            "Packaging",
+            "Delivery / Courier",
+            "Ads / Marketing",
+            "Salary",
+            "Rent & Utilities",
+            "Maintenance",
+            "Other"
+          ]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "amount": { "type": "number", "minimum": 0.01, "maximum": 100000000 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "quantity": { "type": "number", "minimum": 0, "maximum": 1000000 },
+        "unitCost": { "type": "number", "minimum": 0, "maximum": 100000000 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "date", "category", "title", "amount", "updatedByUid", "updatedByEmail", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin RBAC registry documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer profiles and saved delivery addresses."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Public product categories and subcategories."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public product catalog items."
+    },
+    "/topCategoryProducts/{itemId}": {
+      "schema": { "$ref": "#/entities/TopCategoryProduct" },
+      "description": "Featured circular top category strip items."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional discount coupons."
+    },
+    "/carts/{userId}": {
+      "schema": { "$ref": "#/entities/ShoppingCart" },
+      "description": "Private user shopping cart."
+    },
+    "/wishlists/{userId}": {
+      "schema": { "$ref": "#/entities/Wishlist" },
+      "description": "Private user product wishlist."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders and order history."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Product customer reviews."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Storefront global configuration and delivery rates."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/OrderNotification" },
+      "description": "User-scoped order status and price-drop notifications."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/CustomerChatConversation" },
+      "description": "Customer support live chat threads."
+    },
+    "/orderInternalNotes/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderInternalNote" },
+      "description": "Private admin-only internal notes keyed by order ID; strictly denied to customers and unauthenticated users."
+    },
+    "/productCosts/{productId}": {
+      "schema": { "$ref": "#/entities/ProductCost" },
+      "description": "Private admin-only product unit purchase prices keyed by product ID; strictly denied to customers and unauthenticated users."
+    },
+    "/businessExpenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/BusinessExpense" },
+      "description": "Private admin-only business expenses and purchase logs; strictly denied to customers and unauthenticated users."
+    }
+  }
+}
