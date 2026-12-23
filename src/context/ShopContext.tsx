@@ -720,9 +720,11 @@ const getInitialPage = (): string => {
   }
 
   // 3. Pathname routing (/admin, /product/...)
-  const path = window.location.pathname.replace(/^\//, '').toLowerCase().trim();
-  if (path === 'admin') return 'admin';
-  if (path === 'product-detail' || path.startsWith('product')) return 'product-detail';
+  const cleanPath = window.location.pathname.replace(/\/+$/, '').toLowerCase().trim();
+  const segments = cleanPath.split('/').filter(Boolean);
+  const lastSegment = segments[segments.length - 1] || '';
+  if (lastSegment === 'admin') return 'admin';
+  if (lastSegment === 'product-detail' || segments.includes('product')) return 'product-detail';
 
   return 'home';
 };

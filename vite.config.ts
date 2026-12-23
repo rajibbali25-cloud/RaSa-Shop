@@ -1,11 +1,28 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
+
+function relativePublicAssetsPlugin(): Plugin {
+  return {
+    name: 'relative-public-assets',
+    apply: 'build',
+    transform(code, id) {
+      if (id.includes('node_modules') || !code.includes('/assets/aistudio/')) {
+        return null;
+      }
+      return {
+        code: code.replace(/(['"`])\/assets\/aistudio\//g, '$1./assets/aistudio/'),
+        map: null,
+      };
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    base: './',
+    plugins: [react(), tailwindcss(), relativePublicAssetsPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
