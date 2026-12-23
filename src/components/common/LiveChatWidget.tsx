@@ -18,7 +18,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({ isOpen, onToggle
     sendCustomerMessage,
   } = useShop();
 
-  const websiteLogo = adminSettings.websiteLogo || '/assets/aistudio/RaSa-Shop-Logo_1b3628b6.png';
+  const websiteLogo = adminSettings.websiteLogo || '';
 
   const currentConversation =
     chatConversations.find(
@@ -127,12 +127,16 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({ isOpen, onToggle
           ) : (
             <>
               <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
-                <img
-                  src={websiteLogo}
-                  alt="RaSa Support Admin"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain scale-110"
-                />
+                {websiteLogo ? (
+                  <img
+                    src={websiteLogo}
+                    alt="RaSa Support Admin"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain scale-110"
+                  />
+                ) : (
+                  <span className="font-black text-base text-blue-700 dark:text-neutral-950">RS</span>
+                )}
               </div>
               <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white dark:border-neutral-900 animate-pulse" />
             </>
@@ -148,12 +152,16 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({ isOpen, onToggle
             <div className="flex items-center gap-3 min-w-0">
               <div className="relative shrink-0">
                 <div className="w-11 h-11 rounded-full bg-white dark:bg-neutral-100 border-2 border-white/90 dark:border-neutral-700 shadow-sm p-0.5 flex items-center justify-center overflow-hidden">
-                  <img
-                    src={websiteLogo}
-                    alt="RaSa Support Admin"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain scale-110"
-                  />
+                  {websiteLogo ? (
+                    <img
+                      src={websiteLogo}
+                      alt="RaSa Support Admin"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain scale-110"
+                    />
+                  ) : (
+                    <span className="font-black text-sm text-blue-700 dark:text-neutral-950">RS</span>
+                  )}
                 </div>
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white dark:border-neutral-900 absolute top-0 right-0 animate-pulse" />
               </div>
@@ -201,12 +209,16 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({ isOpen, onToggle
                     <div className="relative shrink-0 mt-0.5">
                       {isAdmin ? (
                         <div className="w-8 h-8 rounded-full bg-white dark:bg-neutral-100 border-2 border-blue-400 dark:border-neutral-700 shadow-xs flex items-center justify-center overflow-hidden">
-                          <img
-                            src={websiteLogo}
-                            alt="RaSa Support Admin"
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain scale-110"
-                          />
+                          {websiteLogo ? (
+                            <img
+                              src={websiteLogo}
+                              alt="RaSa Support Admin"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain scale-110"
+                            />
+                          ) : (
+                            <span className="font-black text-[10px] text-blue-700 dark:text-neutral-950">RS</span>
+                          )}
                         </div>
                       ) : (
                         <div className="w-7 h-7 rounded-full bg-blue-100 dark:bg-neutral-800 text-blue-700 dark:text-neutral-200 flex items-center justify-center">

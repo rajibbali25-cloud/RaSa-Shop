@@ -51,7 +51,7 @@ export const AuthModal: React.FC = () => {
 
   if (!isAuthModalOpen) return null;
 
-  const websiteLogo = adminSettings.websiteLogo || '/assets/aistudio/RaSa-Shop-Logo_1b3628b6.png';
+  const websiteLogo = adminSettings.websiteLogo || '';
   const passwordAudit = evaluateStrongPassword(password, email);
 
   const showAuthError = (msg: string) => {

@@ -984,9 +984,9 @@ const NEW_RASA_LOGO_PATH = '/assets/aistudio/RaSa-Shop-Logo_1b3628b6.png';
 const LEGACY_RASA_LOGO_PATH = '/assets/aistudio/RaSa-Shop-Logo_2cdc4615.png';
 
 const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
-  websiteLogo: NEW_RASA_LOGO_PATH,
+  websiteLogo: '',
   websiteLogoText: 'RaSa Shop',
-  footerLogo: NEW_RASA_LOGO_PATH,
+  footerLogo: '',
   footerLogoText: 'RaSa Shop',
   paymentMethods: DEFAULT_PAYMENT_METHODS,
   socialMediaLinks: DEFAULT_SOCIAL_MEDIA_LINKS,
@@ -3223,10 +3223,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const normalizedRemote: Partial<WebsiteSettingsDoc> = {
         ...remoteSettings,
         ...(remoteSettings.websiteLogo === LEGACY_RASA_LOGO_PATH
-          ? { websiteLogo: NEW_RASA_LOGO_PATH }
+          ? { websiteLogo: '' }
           : {}),
         ...(remoteSettings.footerLogo === LEGACY_RASA_LOGO_PATH
-          ? { footerLogo: NEW_RASA_LOGO_PATH }
+          ? { footerLogo: '' }
           : {}),
       };
       setAdminSettings((prev) => {

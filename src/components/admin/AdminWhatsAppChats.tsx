@@ -28,7 +28,7 @@ export const AdminWhatsAppChats: React.FC = () => {
     adminSettings,
   } = useShop();
 
-  const websiteLogo = adminSettings.websiteLogo || '/assets/aistudio/RaSa-Shop-Logo_1b3628b6.png';
+  const websiteLogo = adminSettings.websiteLogo || '';
 
   const [selectedChatId, setSelectedChatId] = useState<string>(() => {
     return chatConversations[0]?.id || '';
@@ -161,12 +161,16 @@ export const AdminWhatsAppChats: React.FC = () => {
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="relative shrink-0">
               <div className="w-11 h-11 rounded-full bg-white dark:bg-neutral-100 border-2 border-white/90 dark:border-neutral-700 shadow-xs p-1 flex items-center justify-center overflow-hidden">
-                <img
-                  src={websiteLogo}
-                  alt="RaSa Support Admin"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain"
-                />
+                {websiteLogo ? (
+                  <img
+                    src={websiteLogo}
+                    alt="RaSa Support Admin"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <span className="font-black text-sm text-[#075e54] dark:text-neutral-950">RS</span>
+                )}
               </div>
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white dark:border-neutral-900 absolute top-0 right-0 animate-pulse" />
             </div>
@@ -427,12 +431,16 @@ export const AdminWhatsAppChats: React.FC = () => {
                     {isAdmin && (
                       <div className="flex items-center gap-1.5 font-extrabold text-[10px] mb-1.5 pb-1 border-b border-emerald-200/70 dark:border-neutral-300 text-emerald-900 dark:text-neutral-900">
                         <div className="w-6 h-6 rounded-full bg-white border border-emerald-500 dark:border-neutral-400 shadow-2xs p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                          <img
-                            src={websiteLogo}
-                            alt="RaSa Support Admin"
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain"
-                          />
+                          {websiteLogo ? (
+                            <img
+                              src={websiteLogo}
+                              alt="RaSa Support Admin"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <span className="font-black text-[8px] text-emerald-700 dark:text-neutral-950">RS</span>
+                          )}
                         </div>
                         <span>RaSa Support (Admin)</span>
                       </div>
@@ -533,12 +541,16 @@ export const AdminWhatsAppChats: React.FC = () => {
               <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-neutral-500">Replying as:</span>
               <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-neutral-200">
                 <div className="w-5 h-5 rounded-full bg-white dark:bg-neutral-100 border border-emerald-600 dark:border-neutral-700 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                  <img
-                    src={websiteLogo}
-                    alt="RaSa Shop Logo"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain"
-                  />
+                  {websiteLogo ? (
+                    <img
+                      src={websiteLogo}
+                      alt="RaSa Shop Logo"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <span className="font-black text-[7px] text-emerald-700 dark:text-neutral-950">RS</span>
+                  )}
                 </div>
                 <span>RaSa Support (Admin)</span>
               </div>

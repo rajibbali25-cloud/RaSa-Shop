@@ -4642,11 +4642,14 @@ export const AdminDashboard: React.FC = () => {
                   className="h-14 sm:h-16 w-auto object-contain mx-auto"
                 />
               ) : (
-                <img
-                  src="/assets/aistudio/RaSa-Shop-Logo_1b3628b6.png"
-                  alt={adminSettings.websiteLogoText || 'RaSa Shop'}
-                  className="h-14 sm:h-16 w-auto object-contain mx-auto"
-                />
+                <div className="flex items-center gap-2 py-2 px-3 rounded-xl bg-blue-50 dark:bg-neutral-900 border border-blue-100 dark:border-neutral-800">
+                  <div className="w-9 h-9 rounded-lg bg-blue-600 dark:bg-neutral-100 text-white dark:text-neutral-950 flex items-center justify-center font-black text-sm">
+                    RS
+                  </div>
+                  <span className="font-black text-lg text-blue-900 dark:text-neutral-100 tracking-tight">
+                    {adminSettings.websiteLogoText || 'RaSa Shop'}
+                  </span>
+                </div>
               )}
             </div>
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-neutral-100">
