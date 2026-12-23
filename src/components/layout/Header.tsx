@@ -69,8 +69,13 @@ export const Header: React.FC = () => {
   const [isMobileSearchFocused, setIsMobileSearchFocused] = useState(false);
   const [isImageSearchOpen, setIsImageSearchOpen] = useState(false);
   const [selectedSearchCat, setSelectedSearchCat] = useState<string>('all');
+  const [logoLoadError, setLogoLoadError] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLogoLoadError(false);
+  }, [adminSettings.websiteLogo]);
 
   // Filtered live search suggestions
   const searchSuggestions = products
@@ -143,21 +148,15 @@ export const Header: React.FC = () => {
               className="flex items-center gap-2 group cursor-pointer focus:outline-none max-h-11 sm:max-h-[52px] md:max-h-[56px] overflow-hidden"
               title="RaSa Shop - Return to Home Page"
             >
-              {adminSettings.websiteLogo ? (
+              {adminSettings.websiteLogo && !logoLoadError ? (
                 <img
                   src={adminSettings.websiteLogo}
                   alt={adminSettings.websiteLogoText || 'RaSa Shop'}
+                  onError={() => setLogoLoadError(true)}
                   className="h-12 sm:h-[58px] md:h-[64px] w-auto object-contain shrink-0 transition-transform group-hover:scale-102"
                 />
               ) : (
-                <div className="flex items-center gap-2 py-1 px-2.5 rounded-xl bg-white dark:bg-neutral-900 border border-white/80 dark:border-neutral-800 group-hover:bg-blue-50 dark:group-hover:bg-neutral-800 transition-colors shadow-xs">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-blue-600 dark:bg-neutral-100 text-white dark:text-neutral-950 flex items-center justify-center font-black text-xs sm:text-sm shadow-2xs">
-                    RS
-                  </div>
-                  <span className="font-black text-base sm:text-lg text-blue-900 dark:text-neutral-100 tracking-tight">
-                    {adminSettings.websiteLogoText || 'RaSa'}<span className="text-blue-600 dark:text-neutral-400">Shop</span>
-                  </span>
-                </div>
+                <div className="h-10 min-w-[40px]" aria-hidden="true" />
               )}
             </button>
           </div>

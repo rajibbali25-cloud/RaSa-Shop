@@ -247,8 +247,7 @@ export const AuthModal: React.FC = () => {
                     RS
                   </div>
                   <span className="font-black text-base text-blue-900 dark:text-neutral-100 tracking-tight">
-                    {adminSettings.websiteLogoText || 'RaSa'}
-                    <span className="text-blue-600 dark:text-neutral-400">Shop</span>
+                    {adminSettings.websiteLogoText || 'RaSa Shop'}
                   </span>
                 </div>
               )}

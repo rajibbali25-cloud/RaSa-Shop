@@ -982,6 +982,43 @@ export const DEFAULT_SOCIAL_MEDIA_LINKS: SocialMediaLink[] = [
 
 const NEW_RASA_LOGO_PATH = '/assets/aistudio/RaSa-Shop-Logo_1b3628b6.png';
 const LEGACY_RASA_LOGO_PATH = '/assets/aistudio/RaSa-Shop-Logo_2cdc4615.png';
+const CACHED_WEBSITE_LOGO_KEY = 'rasa_cached_website_logo';
+const CACHED_FOOTER_LOGO_KEY = 'rasa_cached_footer_logo';
+
+const isDisallowedBundledLogo = (value?: string | null): boolean => {
+  if (!value) return true;
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  return (
+    trimmed === LEGACY_RASA_LOGO_PATH ||
+    trimmed === NEW_RASA_LOGO_PATH ||
+    trimmed.endsWith('/assets/aistudio/RaSa-Shop-Logo_2cdc4615.png') ||
+    trimmed.endsWith('/assets/aistudio/RaSa-Shop-Logo_1b3628b6.png')
+  );
+};
+
+const readCachedLogo = (key: string): string => {
+  if (typeof window === 'undefined') return '';
+  try {
+    const raw = window.localStorage.getItem(key) || '';
+    return isDisallowedBundledLogo(raw) ? '' : raw;
+  } catch {
+    return '';
+  }
+};
+
+const writeCachedLogo = (key: string, value?: string | null): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!value || isDisallowedBundledLogo(value)) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+};
 
 const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   websiteLogo: '',
@@ -2146,10 +2183,20 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // 5. Admin Settings
-  const [adminSettings, setAdminSettings] = useState<AdminSettings>(DEFAULT_ADMIN_SETTINGS);
+  const [adminSettings, setAdminSettings] = useState<AdminSettings>(() => ({
+    ...DEFAULT_ADMIN_SETTINGS,
+    websiteLogo: readCachedLogo(CACHED_WEBSITE_LOGO_KEY),
+    footerLogo: readCachedLogo(CACHED_FOOTER_LOGO_KEY),
+  }));
 
   const updateAdminSettings = (updates: Partial<AdminSettings>) => {
     if (!isAdminVerified) return;
+    if ('websiteLogo' in updates) {
+      writeCachedLogo(CACHED_WEBSITE_LOGO_KEY, updates.websiteLogo);
+    }
+    if ('footerLogo' in updates) {
+      writeCachedLogo(CACHED_FOOTER_LOGO_KEY, updates.footerLogo);
+    }
     setAdminSettings((prev) => {
       const next = { ...prev, ...updates };
       void saveWebsiteSettingsInFirestore(next as unknown as WebsiteSettingsDoc).catch((e) =>
@@ -3222,13 +3269,19 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!remoteSettings || !active) return;
       const normalizedRemote: Partial<WebsiteSettingsDoc> = {
         ...remoteSettings,
-        ...(remoteSettings.websiteLogo === LEGACY_RASA_LOGO_PATH
+        ...(isDisallowedBundledLogo(remoteSettings.websiteLogo) && 'websiteLogo' in remoteSettings
           ? { websiteLogo: '' }
           : {}),
-        ...(remoteSettings.footerLogo === LEGACY_RASA_LOGO_PATH
+        ...(isDisallowedBundledLogo(remoteSettings.footerLogo) && 'footerLogo' in remoteSettings
           ? { footerLogo: '' }
           : {}),
       };
+      if ('websiteLogo' in normalizedRemote) {
+        writeCachedLogo(CACHED_WEBSITE_LOGO_KEY, normalizedRemote.websiteLogo);
+      }
+      if ('footerLogo' in normalizedRemote) {
+        writeCachedLogo(CACHED_FOOTER_LOGO_KEY, normalizedRemote.footerLogo);
+      }
       setAdminSettings((prev) => {
         const mergedBannerSlides = Array.isArray(normalizedRemote.bannerSlides)
           ? (normalizedRemote.bannerSlides as unknown as BannerSlide[]).map((remoteSlide) => {
