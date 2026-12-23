@@ -30,6 +30,7 @@ import {
   sanitizeDocId,
 } from './firebase';
 import { verifyAdminClaimsOrUid } from './security';
+import { resolvePublicAssetUrl } from '../utils';
 import {
   CartItem,
   Category,
@@ -321,9 +322,9 @@ export async function fetchCategoriesFromFirestore(): Promise<Category[]> {
         name: String(data.name || ''),
         nameBn: String(data.nameBn || ''),
         slug: String(data.slug || ''),
-        image: String(data.image || ''),
+        image: resolvePublicAssetUrl(String(data.image || '')),
         iconName: String(data.iconName || 'Package'),
-        iconUrl: data.iconUrl ? String(data.iconUrl) : undefined,
+        iconUrl: data.iconUrl ? resolvePublicAssetUrl(String(data.iconUrl)) : undefined,
         isActive: data.isActive !== false,
         ...(typeof data.sortOrder === 'number' && Number.isFinite(data.sortOrder)
           ? { sortOrder: data.sortOrder }
@@ -335,7 +336,7 @@ export async function fetchCategoriesFromFirestore(): Promise<Category[]> {
               name: String(s?.name || ''),
               nameBn: String(s?.nameBn || ''),
               slug: String(s?.slug || ''),
-              ...(s?.iconUrl ? { iconUrl: String(s.iconUrl) } : {}),
+              ...(s?.iconUrl ? { iconUrl: resolvePublicAssetUrl(String(s.iconUrl)) } : {}),
               isActive: s?.isActive !== false,
               ...(typeof s?.sortOrder === 'number' && Number.isFinite(s.sortOrder)
                 ? { sortOrder: s.sortOrder }
@@ -376,6 +377,55 @@ function getProductCreatedTimeMs(rawCreatedAt: unknown, docId: string): number {
   return 0;
 }
 
+function normalizeProductDocAssets(data: Omit<Product, 'id'>, id: string): Product {
+  return {
+    ...data,
+    id,
+    images: Array.isArray(data.images) ? data.images.map((u) => resolvePublicAssetUrl(u)) : [],
+    ...(Array.isArray(data.videos)
+      ? { videos: data.videos.map((u) => resolvePublicAssetUrl(u)) }
+      : {}),
+    ...(Array.isArray(data.colors)
+      ? {
+          colors: data.colors.map((c) =>
+            c && typeof c === 'object' && 'image' in c && typeof c.image === 'string'
+              ? { ...c, image: resolvePublicAssetUrl(c.image) }
+              : c
+          ),
+        }
+      : {}),
+  } as Product;
+}
+
+function normalizeWebsiteSettingsAssets(raw: Partial<WebsiteSettingsDoc>): Partial<WebsiteSettingsDoc> {
+  return {
+    ...raw,
+    ...(typeof raw.websiteLogo === 'string' ? { websiteLogo: resolvePublicAssetUrl(raw.websiteLogo) } : {}),
+    ...(typeof raw.footerLogo === 'string' ? { footerLogo: resolvePublicAssetUrl(raw.footerLogo) } : {}),
+    ...(typeof raw.heroBannerImage === 'string'
+      ? { heroBannerImage: resolvePublicAssetUrl(raw.heroBannerImage) }
+      : {}),
+    ...(Array.isArray(raw.bannerSlides)
+      ? {
+          bannerSlides: raw.bannerSlides.map((slide) =>
+            slide && typeof slide === 'object' && 'imageUrl' in slide && typeof slide.imageUrl === 'string'
+              ? { ...slide, imageUrl: resolvePublicAssetUrl(slide.imageUrl) }
+              : slide
+          ),
+        }
+      : {}),
+    ...(Array.isArray(raw.paymentMethods)
+      ? {
+          paymentMethods: raw.paymentMethods.map((pm) =>
+            pm && typeof pm === 'object' && typeof pm.logoUrl === 'string'
+              ? { ...pm, logoUrl: resolvePublicAssetUrl(pm.logoUrl) }
+              : pm
+          ),
+        }
+      : {}),
+  };
+}
+
 export async function fetchProductsFromFirestore(maxCount = 200): Promise<Product[]> {
   try {
     const q = query(collection(db, 'products'), limit(maxCount));
@@ -386,10 +436,7 @@ export async function fetchProductsFromFirestore(maxCount = 200): Promise<Produc
         const sortMs = getProductCreatedTimeMs(data.createdAt, d.id);
         return {
           sortMs,
-          product: {
-            ...(data as Omit<Product, 'id'>),
-            id: d.id,
-          } as Product,
+          product: normalizeProductDocAssets(data as Omit<Product, 'id'>, d.id),
         };
       })
       .sort((a, b) => b.sortMs - a.sortMs)
@@ -425,7 +472,7 @@ export async function fetchProductsPage(params: {
     const docs = hasMore ? snap.docs.slice(0, params.pageSize) : snap.docs;
 
     return {
-      products: docs.map((d) => ({ ...(d.data() as Omit<Product, 'id'>), id: d.id })),
+      products: docs.map((d) => normalizeProductDocAssets(d.data() as Omit<Product, 'id'>, d.id)),
       lastDoc: docs.length > 0 ? docs[docs.length - 1] : null,
       hasMore,
     };
@@ -437,7 +484,14 @@ export async function fetchProductsPage(params: {
 export async function fetchTopCategoryProductsFromFirestore(): Promise<TopCategoryProduct[]> {
   try {
     const snap = await getDocs(collection(db, 'topCategoryProducts'));
-    return snap.docs.map((d) => ({ ...(d.data() as Omit<TopCategoryProduct, 'id'>), id: d.id }));
+    return snap.docs.map((d) => {
+      const data = d.data() as Omit<TopCategoryProduct, 'id'>;
+      return {
+        ...data,
+        id: d.id,
+        imageUrl: resolvePublicAssetUrl(data.imageUrl),
+      };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'topCategoryProducts');
   }
@@ -497,7 +551,7 @@ export async function fetchWebsiteSettingsFromFirestore(): Promise<Partial<Websi
   try {
     const snap = await getDoc(doc(db, 'settings', 'storefront'));
     if (!snap.exists()) return null;
-    return snap.data() as Partial<WebsiteSettingsDoc>;
+    return normalizeWebsiteSettingsAssets(snap.data() as Partial<WebsiteSettingsDoc>);
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, 'settings/storefront');
   }
@@ -510,7 +564,11 @@ export function subscribeWebsiteSettings(
   return onSnapshot(
     doc(db, 'settings', 'storefront'),
     (snap) => {
-      onUpdate(snap.exists() ? (snap.data() as Partial<WebsiteSettingsDoc>) : null);
+      onUpdate(
+        snap.exists()
+          ? normalizeWebsiteSettingsAssets(snap.data() as Partial<WebsiteSettingsDoc>)
+          : null
+      );
     },
     (error) => {
       try {

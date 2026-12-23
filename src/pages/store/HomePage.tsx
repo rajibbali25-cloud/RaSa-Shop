@@ -40,6 +40,7 @@ import {
   getVideoEmbedUrl,
   getYouTubeEmbedUrl,
   getVimeoEmbedUrl,
+  resolvePublicAssetUrl,
   normalizeProductImageUrl,
   applyGoogleDriveImageFallback,
 } from '../../utils';
@@ -345,8 +346,10 @@ export const HomePage: React.FC = () => {
     'home-kitchen': '/assets/aistudio/Home___Kitchen_c03301c5.png',
   };
 
-  const getCategoryIconUrl = (slug?: string | null, iconUrl?: string) =>
-    iconUrl || (slug ? CATEGORY_ICON_MAP[slug] : undefined);
+  const getCategoryIconUrl = (slug?: string | null, iconUrl?: string) => {
+    const raw = iconUrl || (slug ? CATEGORY_ICON_MAP[slug] : undefined);
+    return raw ? resolvePublicAssetUrl(raw) : undefined;
+  };
 
   const menuCategoryShelves = useMemo(
     () =>

@@ -17,6 +17,7 @@ import { CategorySidebar } from '../../components/layout/CategorySidebar';
 import { formatBDT } from '../../data/bangladeshData';
 import { t } from '../../data/translations';
 import { doesProductMatchCategory, doesProductMatchSubcategory } from '../../utils/categoryMatch';
+import { resolvePublicAssetUrl } from '../../utils';
 
 export const ProductListingPage: React.FC = () => {
   const {
@@ -269,9 +270,12 @@ export const ProductListingPage: React.FC = () => {
     'home-kitchen': '/assets/aistudio/Home___Kitchen_c03301c5.png',
   };
 
-  const activeCategoryIconUrl =
-    activeCategoryObj?.iconUrl ||
-    (activeCategoryObj?.slug ? CATEGORY_ICON_MAP[activeCategoryObj.slug] : undefined);
+  const activeCategoryIconUrl = (() => {
+    const raw =
+      activeCategoryObj?.iconUrl ||
+      (activeCategoryObj?.slug ? CATEGORY_ICON_MAP[activeCategoryObj.slug] : undefined);
+    return raw ? resolvePublicAssetUrl(raw) : undefined;
+  })();
 
   return (
     <div className="bg-[#f8f9fa] dark:bg-neutral-950 min-h-screen pb-16 transition-colors duration-200">

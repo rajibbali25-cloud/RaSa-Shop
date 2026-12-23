@@ -390,10 +390,25 @@ export const isVideoSource = (value: string): boolean => {
 };
 
 /**
+ * Resolves root-relative public asset paths (e.g. `/assets/aistudio/...`) against Vite's BASE_URL
+ * so assets stored in Firestore work on both root hosting and GitHub Pages subpaths (`/RaSa-Shop/`).
+ */
+export const resolvePublicAssetUrl = (rawUrl?: string | null): string => {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/assets/')) {
+    const base = import.meta.env.BASE_URL || './';
+    const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+    return `${normalizedBase}${trimmed.slice(1)}`;
+  }
+  return trimmed;
+};
+
+/**
  * Normalizes a product image URL (converting Google Drive share/view links into direct thumbnail image URLs).
  */
 export const normalizeProductImageUrl = (rawUrl: string): string => {
-  const trimmed = (rawUrl || '').trim();
+  const trimmed = resolvePublicAssetUrl(rawUrl);
   if (!trimmed) return '';
   if (isVideoSource(trimmed)) return trimmed;
   return getGoogleDriveImageUrl(trimmed, 1600) || trimmed;

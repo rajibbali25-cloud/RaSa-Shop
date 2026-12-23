@@ -16,6 +16,7 @@ export {
   getGoogleDriveImageUrl,
   getGoogleDriveFallbackImageUrl,
   getGoogleDriveVideoEmbedUrl,
+  resolvePublicAssetUrl,
   normalizeProductImageUrl,
   applyGoogleDriveImageFallback,
   probeGoogleDriveVideo,

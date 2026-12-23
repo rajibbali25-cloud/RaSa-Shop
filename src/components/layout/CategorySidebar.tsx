@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useShop } from '../../context/ShopContext';
 import { Category } from '../../types';
-import { sanitizeAppUrl } from '../../utils';
+import { resolvePublicAssetUrl, sanitizeAppUrl } from '../../utils';
 
 interface CategorySidebarProps {
   onOpenGetApp?: () => void;
@@ -146,7 +146,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   }, [resetSignal]);
 
   const renderCategoryIcon = (category: Category) => {
-    const iconPath = category.iconUrl || CATEGORY_ICONS[category.slug];
+    const iconPath = resolvePublicAssetUrl(category.iconUrl || CATEGORY_ICONS[category.slug]);
     if (iconPath) {
       return (
         <img
@@ -292,7 +292,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         <div className="flex items-center gap-2 min-w-0">
                           {sub.iconUrl && (
                             <img
-                              src={sub.iconUrl}
+                              src={resolvePublicAssetUrl(sub.iconUrl)}
                               alt={language === 'bn' ? sub.nameBn || sub.name : sub.name}
                               className="w-4 h-4 rounded object-contain shrink-0 dark:bg-neutral-100 dark:p-0.5"
                               loading="lazy"
