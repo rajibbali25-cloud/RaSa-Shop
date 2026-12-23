@@ -23,9 +23,13 @@ export default defineConfig(() => {
   return {
     base: './',
     plugins: [react(), tailwindcss(), relativePublicAssetsPlugin()],
+    build: {
+      outDir: 'dist',
+      emptyOutDir: true,
+    },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

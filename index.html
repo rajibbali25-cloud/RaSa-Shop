@@ -29,6 +29,38 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function () {
+        function showFatal(msg) {
+          var root = document.getElementById('root');
+          if (!root || root.children.length > 0) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Plus Jakarta Sans,system-ui,sans-serif;background:#f8fafc;color:#0f172a;">' +
+            '<div style="max-width:480px;width:100%;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 10px 25px rgba(15,23,42,.06);">' +
+            '<h1 style="margin:0 0 8px;font-size:18px;font-weight:800;">RaSa Shop could not start</h1>' +
+            '<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#475569;word-break:break-word;">' +
+            String(msg || 'Unknown startup error').replace(/[<>&]/g, function (c) { return c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&amp;'; }) +
+            '</p>' +
+            '<p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">If deploying to GitHub Pages, make sure <b>Settings &rarr; Pages &rarr; Source</b> is set to <b>GitHub Actions</b> (not &ldquo;Deploy from a branch&rdquo;).</p>' +
+            '</div></div>';
+        }
+        window.addEventListener('error', function (e) {
+          if (e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK')) {
+            var src = e.target.src || e.target.href || '';
+            if (e.target.tagName === 'SCRIPT') {
+              showFatal('Failed to load app script: ' + src);
+            }
+            return;
+          }
+          showFatal(e.message || (e.error && e.error.message) || 'Uncaught script error');
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          var reason = e.reason;
+          var msg = (reason && reason.message) || String(reason || 'Unhandled promise rejection');
+          setTimeout(function () { showFatal(msg); }, 1500);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
