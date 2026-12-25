@@ -1124,13 +1124,7 @@ export const AdminDashboard: React.FC = () => {
         !s.imageUrl.startsWith('data:video/') &&
         !s.imageUrl.startsWith('blob:')
     );
-    const fallbackCurrent =
-      adminSettings.heroBannerImage &&
-      !adminSettings.heroBannerImage.startsWith('data:video/') &&
-      !adminSettings.heroBannerImage.startsWith('blob:')
-        ? adminSettings.heroBannerImage
-        : DEFAULT_BANNER_SLIDES[0]?.imageUrl || '';
-    return firstImgSlide?.imageUrl || fallbackCurrent;
+    return firstImgSlide?.imageUrl || '';
   };
 
   const getPersistedBannerSlidesBytes = (slides: BannerSlide[]): number => {

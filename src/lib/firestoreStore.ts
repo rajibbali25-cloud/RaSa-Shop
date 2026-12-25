@@ -7,6 +7,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   query,
   where,
   orderBy,
@@ -203,6 +204,28 @@ const ALLOWED_PRODUCT_KEYS = new Set([
   'specialOfferBadgeBn', 'createdAt', 'updatedAt',
 ]);
 
+// Optional product keys that can be physically deleted via deleteField() when cleared
+const DELETABLE_OPTIONAL_PRODUCT_KEYS = [
+  'description',
+  'descriptionBn',
+  'categoryBn',
+  'subcategory',
+  'subcategoryBn',
+  'videos',
+  'sizes',
+  'sizeVariants',
+  'colors',
+  'flashSaleEnds',
+  'warranty',
+  'warrantyBn',
+  'sourceOrigin',
+  'weightKg',
+  'soldCount',
+  'soldPercentage',
+  'specialOfferBadge',
+  'specialOfferBadgeBn',
+] as const;
+
 function safeNonNegNumber(val: unknown, fallback = 0, max?: number): number {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
@@ -242,8 +265,6 @@ function serializeProduct(p: Product, safeId: string, isNew: boolean, existingCr
     name: safeName.slice(0, 200),
     nameBn: safeNameBn.slice(0, 200),
     slug: safeSlug.slice(0, 200),
-    description: String(p.description || '').slice(0, 4000),
-    descriptionBn: String(p.descriptionBn || '').slice(0, 4000),
     regularPrice: safeNonNegNumber(p.regularPrice, 0),
     discountPrice: safeNonNegNumber(p.discountPrice, 0),
     discountPercentage: safeNonNegNumber(p.discountPercentage, 0, 100),
@@ -253,13 +274,10 @@ function serializeProduct(p: Product, safeId: string, isNew: boolean, existingCr
     sku: safeSku.slice(0, 64),
     brand: safeBrand.slice(0, 100),
     category: safeCategory.slice(0, 100),
-    categoryBn: String(p.categoryBn || '').slice(0, 100),
-    subcategory: String(p.subcategory || '').slice(0, 100),
-    subcategoryBn: String(p.subcategoryBn || '').slice(0, 100),
     images: Array.isArray(p.images)
       ? p.images
           .map((u) => String(u || '').trim())
-          .filter(Boolean)
+          .filter((u) => Boolean(u) && !u.startsWith('blob:'))
           .slice(0, 12)
           .map((u) => u.slice(0, 350000))
       : [],
@@ -276,35 +294,63 @@ function serializeProduct(p: Product, safeId: string, isNew: boolean, existingCr
     updatedAt: serverTimestamp(),
   };
 
+  const trimmedDesc = String(p.description || '').trim();
+  if (trimmedDesc) payload.description = trimmedDesc.slice(0, 4000);
+  const trimmedDescBn = String(p.descriptionBn || '').trim();
+  if (trimmedDescBn) payload.descriptionBn = trimmedDescBn.slice(0, 4000);
+  const trimmedCategoryBn = String(p.categoryBn || '').trim();
+  if (trimmedCategoryBn) payload.categoryBn = trimmedCategoryBn.slice(0, 100);
+  const trimmedSubcategory = String(p.subcategory || '').trim();
+  if (trimmedSubcategory) payload.subcategory = trimmedSubcategory.slice(0, 100);
+  const trimmedSubcategoryBn = String(p.subcategoryBn || '').trim();
+  if (trimmedSubcategoryBn) payload.subcategoryBn = trimmedSubcategoryBn.slice(0, 100);
+
   if (Array.isArray(p.sizes)) {
-    payload.sizes = p.sizes
+    const safeSizes = p.sizes
       .map((s) => String(s || '').trim())
       .filter(Boolean)
       .slice(0, 25)
       .map((s) => s.slice(0, 64));
+    if (safeSizes.length > 0) payload.sizes = safeSizes;
   }
   if (Array.isArray(p.sizeVariants)) {
-    payload.sizeVariants = sanitizeNestedListOfMaps(p.sizeVariants, 25);
+    const safeVariants = sanitizeNestedListOfMaps(p.sizeVariants, 25);
+    if (safeVariants.length > 0) payload.sizeVariants = safeVariants;
   }
   if (Array.isArray(p.colors)) {
-    payload.colors = sanitizeNestedListOfMaps(p.colors, 20);
+    const safeColors = sanitizeNestedListOfMaps(p.colors, 20);
+    if (safeColors.length > 0) payload.colors = safeColors;
   }
-  if (typeof p.flashSaleEnds === 'string') payload.flashSaleEnds = p.flashSaleEnds.slice(0, 64);
-  if (typeof p.warranty === 'string') payload.warranty = p.warranty.slice(0, 120);
-  if (typeof p.warrantyBn === 'string') payload.warrantyBn = p.warrantyBn.slice(0, 120);
-  if (typeof p.sourceOrigin === 'string') payload.sourceOrigin = p.sourceOrigin.slice(0, 120);
+  if (typeof p.flashSaleEnds === 'string' && p.flashSaleEnds.trim()) {
+    payload.flashSaleEnds = p.flashSaleEnds.trim().slice(0, 64);
+  }
+  if (typeof p.warranty === 'string' && p.warranty.trim()) {
+    payload.warranty = p.warranty.trim().slice(0, 120);
+  }
+  if (typeof p.warrantyBn === 'string' && p.warrantyBn.trim()) {
+    payload.warrantyBn = p.warrantyBn.trim().slice(0, 120);
+  }
+  if (typeof p.sourceOrigin === 'string' && p.sourceOrigin.trim()) {
+    payload.sourceOrigin = p.sourceOrigin.trim().slice(0, 120);
+  }
   if (typeof p.weightKg === 'number' && Number.isFinite(p.weightKg)) payload.weightKg = Math.max(0, p.weightKg);
   if (typeof p.soldCount === 'number' && Number.isFinite(p.soldCount)) payload.soldCount = Math.max(0, p.soldCount);
   if (typeof p.soldPercentage === 'number' && Number.isFinite(p.soldPercentage)) payload.soldPercentage = Math.min(100, Math.max(0, p.soldPercentage));
-  if (typeof p.specialOfferBadge === 'string') payload.specialOfferBadge = p.specialOfferBadge.slice(0, 64);
-  if (typeof p.specialOfferBadgeBn === 'string') payload.specialOfferBadgeBn = p.specialOfferBadgeBn.slice(0, 64);
+  if (typeof p.specialOfferBadge === 'string' && p.specialOfferBadge.trim()) {
+    payload.specialOfferBadge = p.specialOfferBadge.trim().slice(0, 64);
+  }
+  if (typeof p.specialOfferBadgeBn === 'string' && p.specialOfferBadgeBn.trim()) {
+    payload.specialOfferBadgeBn = p.specialOfferBadgeBn.trim().slice(0, 64);
+  }
 
   if (Array.isArray(p.videos)) {
     const safeVideos = p.videos
       .map((v) => String(v || '').trim())
       .filter((v) => Boolean(v) && !v.startsWith('blob:') && v.length <= 500_000)
       .slice(0, 6);
-    payload.videos = safeVideos;
+    if (safeVideos.length > 0) {
+      payload.videos = safeVideos;
+    }
   }
 
   return stripUndefined(payload);
@@ -628,6 +674,11 @@ export async function upsertProductInFirestore(product: Product, isNew: boolean)
           const updatePayload = serializeProduct(product, safeId, false, rawCreatedAt);
           delete updatePayload.id;
           delete updatePayload.createdAt;
+          for (const optKey of DELETABLE_OPTIONAL_PRODUCT_KEYS) {
+            if (optKey in existingData && !(optKey in updatePayload)) {
+              updatePayload[optKey] = deleteField();
+            }
+          }
           await updateDoc(docRef, updatePayload);
           return op;
         }
@@ -674,6 +725,41 @@ export async function deleteProductFromFirestore(productId: string): Promise<voi
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `products/${safeId}`);
   }
+
+  // Cascade-clean orphaned records tied to the deleted product so Firestore stays lean.
+  await Promise.allSettled([
+    // 1. Delete private admin purchase cost doc if it exists.
+    deleteDoc(doc(db, 'productCosts', safeId)),
+    // 2. Delete all reviews (including embedded base64 photos) referencing this product.
+    (async () => {
+      const reviewSnap = await getDocs(
+        query(collection(db, 'reviews'), where('productId', '==', safeId))
+      );
+      if (reviewSnap.empty) return;
+      const docs = reviewSnap.docs;
+      for (let i = 0; i < docs.length; i += 400) {
+        const batch = writeBatch(db);
+        docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    })(),
+    // 3. Remove deleted product ID from settings/storefront.specialOfferProductIds if present.
+    (async () => {
+      const settingsRef = doc(db, 'settings', 'storefront');
+      const settingsSnap = await getDoc(settingsRef);
+      if (!settingsSnap.exists()) return;
+      const data = settingsSnap.data();
+      const currentOffers = Array.isArray(data.specialOfferProductIds)
+        ? data.specialOfferProductIds.filter((id): id is string => typeof id === 'string')
+        : [];
+      if (!currentOffers.includes(safeId)) return;
+      const nextOffers = currentOffers.filter((id) => id !== safeId);
+      await updateDoc(settingsRef, {
+        specialOfferProductIds: nextOffers,
+        updatedAt: serverTimestamp(),
+      });
+    })(),
+  ]);
 }
 
 export async function upsertTopCategoryProductInFirestore(item: TopCategoryProduct): Promise<string> {
@@ -786,9 +872,19 @@ export async function saveWebsiteSettingsInFirestore(settings: WebsiteSettingsDo
     : [];
 
   const rawHeroBanner = String(settings.heroBannerImage || '').trim();
+  const slideImages = new Set(
+    sanitizedBannerSlides
+      .map((slide) => (typeof slide.imageUrl === 'string' ? slide.imageUrl : ''))
+      .filter(Boolean)
+  );
+  const firstSlideImage = String(sanitizedBannerSlides[0]?.imageUrl || '').slice(0, 350000);
+  const isOrphanedInlineHero =
+    rawHeroBanner.startsWith('data:image/') && !slideImages.has(rawHeroBanner);
   const safeHeroBanner =
-    rawHeroBanner.startsWith('data:video/') || rawHeroBanner.startsWith('blob:')
-      ? String(sanitizedBannerSlides[0]?.imageUrl || '').slice(0, 350000)
+    rawHeroBanner.startsWith('data:video/') ||
+    rawHeroBanner.startsWith('blob:') ||
+    isOrphanedInlineHero
+      ? firstSlideImage
       : rawHeroBanner.slice(0, 350000);
 
   const payload = stripUndefined({
@@ -810,7 +906,7 @@ export async function saveWebsiteSettingsInFirestore(settings: WebsiteSettingsDo
     heroBannerButtonUrl: String(settings.heroBannerButtonUrl || '').slice(0, 200),
     bannerSlides: sanitizedBannerSlides,
     specialOfferProductIds: Array.isArray(settings.specialOfferProductIds)
-      ? settings.specialOfferProductIds.slice(0, 100)
+      ? Array.from(new Set(settings.specialOfferProductIds.filter(Boolean))).slice(0, 100)
       : [],
     socialLinks: settings.socialLinks || {},
     footerEmail: String(settings.footerEmail || '').slice(0, 254),

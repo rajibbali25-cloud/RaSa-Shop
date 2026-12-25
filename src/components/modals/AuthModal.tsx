@@ -163,11 +163,8 @@ export const AuthModal: React.FC = () => {
     resetMessages();
     setGoogleSubmitting(true);
     try {
-      const isAdmin = await loginWithGoogle('customer');
+      await loginWithGoogle('customer');
       handleClose();
-      if (isAdmin) {
-        setActivePage('admin');
-      }
     } catch (err) {
       showAuthError(formatFirebaseAuthError(err));
     } finally {

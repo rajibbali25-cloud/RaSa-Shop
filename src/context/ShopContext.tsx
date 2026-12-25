@@ -674,10 +674,10 @@ export const DEFAULT_CHAT_CONVERSATIONS: CustomerChatConversation[] = [
 const getInitialPage = (): string => {
   if (typeof window === 'undefined') return 'home';
 
-  // 1. Hash-based routing (#admin, #products, #product-detail, #product/..., etc.)
+  // 1. Hash-based routing (#mumin, #products, #product-detail, #product/..., etc.)
   const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
   const hash = rawHash.toLowerCase();
-  if (hash === 'admin' || hash === 'dashboard') return 'admin';
+  if (hash === 'mumin') return 'admin';
   if (hash === 'products' || hash === 'shop') return 'products';
   if (
     hash === 'product-detail' ||
@@ -695,11 +695,10 @@ const getInitialPage = (): string => {
   if (hash === 'order-confirmed') return 'order-confirmed';
   if (hash === 'home') return 'home';
 
-  // 2. Query param routing (?page=admin, ?page=product-detail, etc.)
+  // 2. Query param routing (?page=mumin, ?page=product-detail, etc.)
   const params = new URLSearchParams(window.location.search);
   const pageParam = params.get('page')?.toLowerCase().trim();
-  if (pageParam === 'admin') return 'admin';
-  if (params.has('admin')) return 'admin';
+  if (pageParam === 'mumin' || params.has('mumin')) return 'admin';
   if (pageParam === 'product-detail' || pageParam === 'product' || pageParam === 'order') {
     return 'product-detail';
   }
@@ -711,7 +710,6 @@ const getInitialPage = (): string => {
       'checkout',
       'account',
       'order-tracking',
-      'admin',
       'home',
       'product-detail',
     ].includes(pageParam)
@@ -719,11 +717,11 @@ const getInitialPage = (): string => {
     return pageParam;
   }
 
-  // 3. Pathname routing (/admin, /product/...)
+  // 3. Pathname routing (/mumin, /product/...)
   const cleanPath = window.location.pathname.replace(/\/+$/, '').toLowerCase().trim();
   const segments = cleanPath.split('/').filter(Boolean);
   const lastSegment = segments[segments.length - 1] || '';
-  if (lastSegment === 'admin') return 'admin';
+  if (lastSegment === 'mumin') return 'admin';
   if (lastSegment === 'product-detail' || segments.includes('product')) return 'product-detail';
 
   return 'home';
@@ -1133,11 +1131,17 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActivePageState(page);
     try {
       if (page === 'home') {
-        if (window.location.hash) {
-          history.pushState(null, '', window.location.pathname + window.location.search);
+        const currentPath = window.location.pathname.replace(/\/+$/, '');
+        const strippedPath = currentPath.toLowerCase().endsWith('/mumin')
+          ? `${currentPath.slice(0, -'/mumin'.length) || '/'}`
+          : window.location.pathname;
+        if (window.location.hash || strippedPath !== window.location.pathname) {
+          history.pushState(null, '', strippedPath + window.location.search);
         }
       } else if (page === 'product-detail') {
         window.location.hash = selectedProductSlug ? `#product/${selectedProductSlug}` : '#product-detail';
+      } else if (page === 'admin') {
+        window.location.hash = '#mumin';
       } else {
         window.location.hash = `#${page}`;
       }
@@ -1754,9 +1758,18 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateProduct = (id: string, updates: Partial<Product>) => {
     const existingProduct = products.find((p) => p.id === id);
-    const nextProd = existingProduct ? { ...existingProduct, ...updates } : null;
+    const mergeProduct = (base: Product): Product => {
+      const merged = { ...base, ...updates } as Record<string, unknown>;
+      for (const key of Object.keys(updates)) {
+        if (updates[key as keyof Product] === undefined) {
+          delete merged[key];
+        }
+      }
+      return merged as unknown as Product;
+    };
+    const nextProd = existingProduct ? mergeProduct(existingProduct) : null;
     setProducts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
+      prev.map((p) => (p.id === id ? mergeProduct(p) : p))
     );
     if (isAdminVerified && nextProd) {
       void upsertProductInFirestore(nextProd, false).catch((e) =>
@@ -1801,7 +1814,23 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const deleteProduct = (id: string) => {
     if (!isAdminVerified) return;
+    const safeId = sanitizeDocId(id, 'prod');
     setProducts((prev) => prev.filter((p) => p.id !== id));
+    setReviews((prev) => {
+      const removed = prev.filter((r) => r.productId === id || r.productId === safeId);
+      removed.forEach((r) => deletedReviewIdsRef.current.add(r.id));
+      return prev.filter((r) => r.productId !== id && r.productId !== safeId);
+    });
+    setAdminSettings((prev) => {
+      const currentOffers = prev.specialOfferProductIds || [];
+      if (!currentOffers.includes(id) && !currentOffers.includes(safeId)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        specialOfferProductIds: currentOffers.filter((pid) => pid !== id && pid !== safeId),
+      };
+    });
     void deleteProductFromFirestore(id).catch((e) =>
       reportSyncError(e, 'Failed to delete product from Firestore.')
     );
@@ -4079,7 +4108,16 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const updateBannerSlides = (slides: BannerSlide[]) => {
-    updateAdminSettings({ bannerSlides: slides });
+    const firstImgSlide = slides.find(
+      (s) =>
+        s.imageUrl &&
+        !s.imageUrl.startsWith('data:video/') &&
+        !s.imageUrl.startsWith('blob:')
+    );
+    updateAdminSettings({
+      bannerSlides: slides,
+      heroBannerImage: firstImgSlide?.imageUrl || '',
+    });
   };
 
   // 17. Global Get App & Live Chat Modals

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RaSa Shop</title>
+    <script>
+      (function () {
+        var path = window.location.pathname || '/';
+        var clean = path.replace(/\/+$/, '');
+        var lower = clean.toLowerCase();
+        if (lower.endsWith('/mumin')) {
+          var base = clean.slice(0, clean.length - '/mumin'.length);
+          window.location.replace((base || '') + '/#mumin' + window.location.search);
+          return;
+        }
+        var parts = clean.split('/').filter(Boolean);
+        var repoBase = window.location.hostname.endsWith('github.io') && parts.length > 0
+          ? '/' + parts[0]
+          : '';
+        window.location.replace(repoBase + '/' + window.location.search + window.location.hash);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

@@ -197,6 +197,12 @@ export async function saveProductCostToFirestore(params: {
 
   const performWrite = async (): Promise<OperationType> => {
     const snap = await getDoc(docRef);
+    if (safePrice === 0) {
+      if (snap.exists()) {
+        await deleteDoc(docRef);
+      }
+      return OperationType.DELETE;
+    }
     if (snap.exists()) {
       await updateDoc(docRef, {
         ...optionalMeta,
@@ -219,7 +225,12 @@ export async function saveProductCostToFirestore(params: {
     return OperationType.CREATE;
   };
 
-  let op: OperationType = params.exists ? OperationType.UPDATE : OperationType.CREATE;
+  let op: OperationType =
+    safePrice === 0
+      ? OperationType.DELETE
+      : params.exists
+        ? OperationType.UPDATE
+        : OperationType.CREATE;
   try {
     op = await performWrite();
   } catch (error) {
@@ -234,6 +245,20 @@ export async function saveProductCostToFirestore(params: {
       }
     }
     handleFirestoreError(error, op, docPath);
+  }
+}
+
+export async function deleteProductCostFromFirestore(productId: string): Promise<void> {
+  await assertAdminSession();
+  const safeId = sanitizeDocId(productId, 'prod');
+  if (!VALID_DOC_ID_REGEX.test(safeId)) {
+    throw new Error('Invalid product identifier format.');
+  }
+  const docPath = `productCosts/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'productCosts', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
   }
 }
 
