@@ -41,7 +41,7 @@ import {
   saveProductCostToFirestore,
 } from '../../lib/adminFinance';
 
-type BreakdownMode = 'day' | 'month' | 'year';
+type BreakdownMode = 'day' | 'month' | 'year' | 'range';
 
 interface ProfitLossAnalyticsProps {
   orders: Order[];
@@ -139,6 +139,21 @@ function getDaysInMonth(year: number, monthIndex0: number): number {
   return new Date(Date.UTC(year, monthIndex0 + 1, 0)).getUTCDate();
 }
 
+function parseUtcDayMs(dateStr: string): number {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return Date.UTC(y || 1970, (m || 1) - 1, d || 1);
+}
+
+function diffDaysInclusive(startStr: string, endStr: string): number {
+  return Math.max(1, Math.floor((parseUtcDayMs(endStr) - parseUtcDayMs(startStr)) / 86_400_000) + 1);
+}
+
+function formatDisplayDateDMY(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-');
+  if (!y || !m || !d) return dateStr;
+  return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+}
+
 export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
   orders,
   products,
@@ -151,6 +166,25 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
   const [selectedDay, setSelectedDay] = useState<string>(todayStr);
   const [selectedMonth, setSelectedMonth] = useState<string>(todayStr.slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<number>(Number(todayStr.slice(0, 4)));
+  const [rangeStart, setRangeStart] = useState<string>(`${todayStr.slice(0, 7)}-01`);
+  const [rangeEnd, setRangeEnd] = useState<string>(todayStr);
+
+  const { normalizedRangeStart, normalizedRangeEnd, rangeSpanDays } = useMemo(() => {
+    const start = rangeStart || todayStr;
+    const end = rangeEnd || todayStr;
+    const [low, high] = start <= end ? [start, end] : [end, start];
+    return {
+      normalizedRangeStart: low,
+      normalizedRangeEnd: high,
+      rangeSpanDays: diffDaysInclusive(low, high),
+    };
+  }, [rangeStart, rangeEnd, todayStr]);
+
+  const rangeBucketGranularity = useMemo<'day' | 'month' | 'year'>(() => {
+    if (rangeSpanDays > 730) return 'year';
+    if (rangeSpanDays > 62) return 'month';
+    return 'day';
+  }, [rangeSpanDays]);
 
   // Expandable Purchase Cost (Sold) panel state
   const [showCostBreakdown, setShowCostBreakdown] = useState(false);
@@ -283,6 +317,8 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
           ? dateStr === selectedDay
           : mode === 'month'
           ? dateStr.startsWith(selectedMonth)
+          : mode === 'range'
+          ? dateStr >= normalizedRangeStart && dateStr <= normalizedRangeEnd
           : dateStr.startsWith(yearStr);
       if (!inPeriod) return;
       total += 1;
@@ -296,7 +332,7 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
       delivered,
       deliveryRatePct: total > 0 ? Math.round((delivered / total) * 100) : 0,
     };
-  }, [allOrdersWithDates, mode, selectedDay, selectedMonth, selectedYear]);
+  }, [allOrdersWithDates, mode, selectedDay, selectedMonth, selectedYear, normalizedRangeStart, normalizedRangeEnd]);
 
   const availableYears = useMemo(() => {
     const years = new Set<number>([Number(todayStr.slice(0, 4))]);
@@ -436,6 +472,70 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
           }
         }
       });
+    } else if (mode === 'range') {
+      label = `${formatDisplayDateDMY(normalizedRangeStart)} – ${formatDisplayDateDMY(normalizedRangeEnd)} (${rangeSpanDays} day${rangeSpanDays === 1 ? '' : 's'})`;
+
+      if (rangeBucketGranularity === 'day') {
+        let cursor = normalizedRangeStart;
+        while (cursor <= normalizedRangeEnd) {
+          const [, mm, dd] = cursor.split('-').map(Number);
+          addToBucket(bucketMap, cursor, `${dd} ${MONTH_LABELS[(mm || 1) - 1]}`, 0, 0, 0, 0, 0);
+          cursor = shiftDay(cursor, 1);
+        }
+      } else if (rangeBucketGranularity === 'month') {
+        let cursorMonth = normalizedRangeStart.slice(0, 7);
+        const endMonth = normalizedRangeEnd.slice(0, 7);
+        while (cursorMonth <= endMonth) {
+          const [cy, cm] = cursorMonth.split('-').map(Number);
+          addToBucket(bucketMap, cursorMonth, `${MONTH_LABELS[(cm || 1) - 1]} ${String(cy).slice(-2)}`, 0, 0, 0, 0, 0);
+          cursorMonth = shiftMonth(cursorMonth, 1);
+        }
+      } else {
+        const startYr = Number(normalizedRangeStart.slice(0, 4));
+        const endYr = Number(normalizedRangeEnd.slice(0, 4));
+        for (let yr = startYr; yr <= endYr; yr++) {
+          const yrKey = String(yr);
+          addToBucket(bucketMap, yrKey, yrKey, 0, 0, 0, 0, 0);
+        }
+      }
+
+      const toBucketKey = (dateStr: string) => {
+        if (rangeBucketGranularity === 'year') return dateStr.slice(0, 4);
+        if (rangeBucketGranularity === 'month') return dateStr.slice(0, 7);
+        return dateStr;
+      };
+
+      deliveredOrdersWithDates.forEach((entry) => {
+        if (entry.dateStr >= normalizedRangeStart && entry.dateStr <= normalizedRangeEnd) {
+          addToBucket(bucketMap, toBucketKey(entry.dateStr), '', entry.revenue, entry.purchaseCost, 0, 0, 1);
+          salesTotal += entry.revenue;
+          deliveryChargesTotal += entry.deliveryCharge;
+          purchaseTotal += entry.purchaseCost;
+          ordersCountTotal += 1;
+          missingCount += entry.missingCostItems;
+        }
+      });
+
+      expenses.forEach((exp) => {
+        if (exp.date >= normalizedRangeStart && exp.date <= normalizedRangeEnd) {
+          const isRestock = exp.category === 'Product Purchase';
+          addToBucket(
+            bucketMap,
+            toBucketKey(exp.date),
+            '',
+            0,
+            0,
+            isRestock ? 0 : exp.amount,
+            isRestock ? exp.amount : 0,
+            0
+          );
+          if (isRestock) {
+            restockTotal += exp.amount;
+          } else {
+            expenseTotal += exp.amount;
+          }
+        }
+      });
     } else {
       const yearStr = String(selectedYear);
       label = `Year ${yearStr}`;
@@ -495,7 +595,18 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
       },
       buckets: Array.from(bucketMap.values()).sort((a, b) => a.key.localeCompare(b.key)),
     };
-  }, [deliveredOrdersWithDates, expenses, mode, selectedDay, selectedMonth, selectedYear]);
+  }, [
+    deliveredOrdersWithDates,
+    expenses,
+    mode,
+    selectedDay,
+    selectedMonth,
+    selectedYear,
+    normalizedRangeStart,
+    normalizedRangeEnd,
+    rangeSpanDays,
+    rangeBucketGranularity,
+  ]);
 
   // Sold product rows for the currently selected period (for the interactive Purchase Cost panel)
   const soldProductRows = useMemo<SoldProductCostRow[]>(() => {
@@ -503,6 +614,7 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
     const matchesPeriod = (dateStr: string) => {
       if (mode === 'day') return dateStr === selectedDay;
       if (mode === 'month') return dateStr.startsWith(selectedMonth);
+      if (mode === 'range') return dateStr >= normalizedRangeStart && dateStr <= normalizedRangeEnd;
       return dateStr.startsWith(String(selectedYear));
     };
 
@@ -556,7 +668,17 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
       if (a.costSource !== 'missing' && b.costSource === 'missing') return 1;
       return b.salesTotal - a.salesTotal;
     });
-  }, [deliveredOrdersWithDates, mode, selectedDay, selectedMonth, selectedYear, products, productCostLookup]);
+  }, [
+    deliveredOrdersWithDates,
+    mode,
+    selectedDay,
+    selectedMonth,
+    selectedYear,
+    normalizedRangeStart,
+    normalizedRangeEnd,
+    products,
+    productCostLookup,
+  ]);
 
   // All Products Purchase Cost (Total Stock × Purchase Price) rows & total across the full catalog
   const { allProductsCostRows, allProductsPurchaseTotal, allProductsPricedCount } = useMemo(() => {
@@ -659,7 +781,7 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
 
   // For table view, show only rows with activity (or all 12 months in year mode / 7 days in day mode)
   const tableRows = useMemo(() => {
-    if (mode === 'month') {
+    if (mode === 'month' || mode === 'range') {
       const nonEmpty = buckets.filter(
         (b) => b.sales > 0 || b.purchases > 0 || b.expenses > 0 || b.restockLogged > 0
       );
@@ -674,13 +796,19 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
   const handlePrev = () => {
     if (mode === 'day') setSelectedDay((prev) => shiftDay(prev, -1));
     else if (mode === 'month') setSelectedMonth((prev) => shiftMonth(prev, -1));
-    else setSelectedYear((prev) => prev - 1);
+    else if (mode === 'range') {
+      setRangeStart(shiftDay(normalizedRangeStart, -rangeSpanDays));
+      setRangeEnd(shiftDay(normalizedRangeEnd, -rangeSpanDays));
+    } else setSelectedYear((prev) => prev - 1);
   };
 
   const handleNext = () => {
     if (mode === 'day') setSelectedDay((prev) => shiftDay(prev, 1));
     else if (mode === 'month') setSelectedMonth((prev) => shiftMonth(prev, 1));
-    else setSelectedYear((prev) => prev + 1);
+    else if (mode === 'range') {
+      setRangeStart(shiftDay(normalizedRangeStart, rangeSpanDays));
+      setRangeEnd(shiftDay(normalizedRangeEnd, rangeSpanDays));
+    } else setSelectedYear((prev) => prev + 1);
   };
 
   const isProfit = summary.profit >= 0;
@@ -705,42 +833,47 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Day / Month / Year Tabs */}
+          {/* Day / Month / Year / Date Range Tabs */}
           <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700">
-            {(['day', 'month', 'year'] as BreakdownMode[]).map((opt) => (
+            {([
+              { id: 'day', label: 'Day' },
+              { id: 'month', label: 'Month' },
+              { id: 'year', label: 'Year' },
+              { id: 'range', label: 'Range' },
+            ] as { id: BreakdownMode; label: string }[]).map((opt) => (
               <button
-                key={opt}
+                key={opt.id}
                 type="button"
-                onClick={() => setMode(opt)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer ${
-                  mode === opt
+                onClick={() => setMode(opt.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  mode === opt.id
                     ? 'bg-blue-600 dark:bg-neutral-100 text-white dark:text-neutral-950 shadow-2xs'
                     : 'text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {opt}
+                {opt.label}
               </button>
             ))}
           </div>
 
           {/* Date Selector */}
-          <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-1.5 py-1">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-1.5 py-1 max-w-full">
             <button
               type="button"
               onClick={handlePrev}
-              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-700 text-slate-600 dark:text-neutral-300 cursor-pointer"
-              aria-label={`Previous ${mode}`}
+              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-700 text-slate-600 dark:text-neutral-300 cursor-pointer shrink-0"
+              aria-label={`Previous ${mode === 'range' ? 'date range' : mode}`}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-neutral-400 ml-0.5" />
+            <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-neutral-400 ml-0.5 shrink-0" />
             {mode === 'day' && (
               <input
                 type="date"
                 value={selectedDay}
                 onChange={(e) => e.target.value && setSelectedDay(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 dark:text-neutral-100 focus:outline-none px-1 cursor-pointer"
+                className="bg-transparent text-xs font-bold text-slate-800 dark:text-neutral-100 dark:[color-scheme:dark] focus:outline-none px-1 cursor-pointer"
                 aria-label="Select date"
               />
             )}
@@ -749,7 +882,7 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 dark:text-neutral-100 focus:outline-none px-1 cursor-pointer"
+                className="bg-transparent text-xs font-bold text-slate-800 dark:text-neutral-100 dark:[color-scheme:dark] focus:outline-none px-1 cursor-pointer"
                 aria-label="Select month"
               />
             )}
@@ -767,12 +900,31 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
                 ))}
               </select>
             )}
+            {mode === 'range' && (
+              <div className="flex flex-wrap items-center gap-1.5 px-1">
+                <input
+                  type="date"
+                  value={rangeStart}
+                  onChange={(e) => e.target.value && setRangeStart(e.target.value)}
+                  className="bg-transparent text-xs font-bold text-slate-800 dark:text-neutral-100 dark:[color-scheme:dark] focus:outline-none cursor-pointer"
+                  aria-label="Start date"
+                />
+                <span className="text-[11px] font-bold text-slate-400 dark:text-neutral-500">to</span>
+                <input
+                  type="date"
+                  value={rangeEnd}
+                  onChange={(e) => e.target.value && setRangeEnd(e.target.value)}
+                  className="bg-transparent text-xs font-bold text-slate-800 dark:text-neutral-100 dark:[color-scheme:dark] focus:outline-none cursor-pointer"
+                  aria-label="End date"
+                />
+              </div>
+            )}
 
             <button
               type="button"
               onClick={handleNext}
-              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-700 text-slate-600 dark:text-neutral-300 cursor-pointer"
-              aria-label={`Next ${mode}`}
+              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-700 text-slate-600 dark:text-neutral-300 cursor-pointer shrink-0"
+              aria-label={`Next ${mode === 'range' ? 'date range' : mode}`}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -1255,7 +1407,15 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="bg-slate-50 dark:bg-neutral-950/60 border-b border-slate-200 dark:border-neutral-800 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
-              <th className="py-2.5 px-4">{mode === 'year' ? 'Month' : 'Date'}</th>
+              <th className="py-2.5 px-4">
+                {mode === 'year' || (mode === 'range' && rangeBucketGranularity === 'year')
+                  ? mode === 'year'
+                    ? 'Month'
+                    : 'Year'
+                  : mode === 'range' && rangeBucketGranularity === 'month'
+                  ? 'Month'
+                  : 'Date'}
+              </th>
               <th className="py-2.5 px-3 text-right">Delivered</th>
               <th className="py-2.5 px-3 text-right">Sales</th>
               <th className="py-2.5 px-3 text-right">Purchase Cost</th>
@@ -1270,7 +1430,15 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
                 className="hover:bg-slate-50/70 dark:hover:bg-neutral-800/40 transition-colors"
               >
                 <td className="py-2.5 px-4 font-bold text-slate-800 dark:text-neutral-200 whitespace-nowrap">
-                  {mode === 'year' ? `${FULL_MONTH_LABELS[Number(row.key.slice(5, 7)) - 1]} ${selectedYear}` : row.key}
+                  {mode === 'year'
+                    ? `${FULL_MONTH_LABELS[Number(row.key.slice(5, 7)) - 1]} ${selectedYear}`
+                    : mode === 'range'
+                    ? rangeBucketGranularity === 'month'
+                      ? `${FULL_MONTH_LABELS[Number(row.key.slice(5, 7)) - 1]} ${row.key.slice(0, 4)}`
+                      : rangeBucketGranularity === 'year'
+                      ? row.key
+                      : formatDisplayDateDMY(row.key)
+                    : row.key}
                 </td>
                 <td className="py-2.5 px-3 text-right tabular-nums text-slate-600 dark:text-neutral-400">
                   {row.ordersCount}
