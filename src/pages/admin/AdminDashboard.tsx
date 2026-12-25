@@ -74,7 +74,7 @@ import { useShop, BannerSlide, DEFAULT_BANNER_SLIDES, DEFAULT_TOP_CATEGORY_PRODU
 import { sortOrdersNewestFirst } from '../../lib/firestoreStore';
 import { AdminWhatsAppChats } from '../../components/admin/AdminWhatsAppChats';
 import { SalesAnalyticsChart } from '../../components/admin/SalesAnalyticsChart';
-import { ProfitLossAnalytics } from '../../components/admin/ProfitLossAnalytics';
+import { ProfitLossAnalytics, type AnalyticsPeriodFilter } from '../../components/admin/ProfitLossAnalytics';
 import { ExpensesManager } from '../../components/admin/ExpensesManager';
 import { formatBDT } from '../../data/bangladeshData';
 import {
@@ -1795,6 +1795,7 @@ export const AdminDashboard: React.FC = () => {
   // Drag states for visual dropzones
   const [isDraggingPrimary, setIsDraggingPrimary] = useState(false);
   const [isDraggingGallery, setIsDraggingGallery] = useState(false);
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<AnalyticsPeriodFilter | undefined>(undefined);
   const [isUploading, setIsUploading] = useState(false);
   const [isUploadingPayLogo, setIsUploadingPayLogo] = useState<'add' | 'edit' | null>(null);
   const [payLogoUploadError, setPayLogoUploadError] = useState<string | null>(null);
@@ -4948,20 +4949,22 @@ export const AdminDashboard: React.FC = () => {
             </button>
           </div>
 
-          {/* Private Purchase, Sales & Profit / Loss Analytics (Day / Month / Year) */}
+          {/* Private Purchase, Sales & Profit / Loss Analytics (Day / Month / Year / Range) */}
           <ProfitLossAnalytics
             orders={orders}
             products={products}
             productCosts={productCostsMap}
             expenses={businessExpenses}
             isDarkMode={isDarkMode}
+            onPeriodChange={setAnalyticsPeriod}
           />
 
-          {/* Revenue & Sales Analytics Chart (Daily & Monthly Bangladesh Order Trends) */}
+          {/* Revenue & Sales Analytics Chart (driven by Purchase, Sales & Profit / Loss period above) */}
           <SalesAnalyticsChart
             orders={orders}
             isDarkMode={isDarkMode}
             onViewAllOrders={() => setActiveAdminTab('orders')}
+            periodFilter={analyticsPeriod}
           />
 
           {/* Quick Actions & Recent Orders Preview */}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -43,12 +43,19 @@ import {
 
 type BreakdownMode = 'day' | 'month' | 'year' | 'range';
 
+export type AnalyticsPeriodFilter =
+  | { mode: 'day'; date: string }
+  | { mode: 'month'; month: string }
+  | { mode: 'year'; year: number }
+  | { mode: 'range'; start: string; end: string };
+
 interface ProfitLossAnalyticsProps {
   orders: Order[];
   products: Product[];
   productCosts: Record<string, ProductCostRecord>;
   expenses: BusinessExpenseRecord[];
   isDarkMode?: boolean;
+  onPeriodChange?: (period: AnalyticsPeriodFilter) => void;
 }
 
 interface PeriodBucket {
@@ -160,6 +167,7 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
   productCosts,
   expenses,
   isDarkMode = false,
+  onPeriodChange,
 }) => {
   const todayStr = useMemo(() => getTodayDhakaDateString(), []);
   const [mode, setMode] = useState<BreakdownMode>('month');
@@ -185,6 +193,31 @@ export const ProfitLossAnalytics: React.FC<ProfitLossAnalyticsProps> = ({
     if (rangeSpanDays > 62) return 'month';
     return 'day';
   }, [rangeSpanDays]);
+
+  useEffect(() => {
+    if (!onPeriodChange) return;
+    if (mode === 'day') {
+      onPeriodChange({ mode: 'day', date: selectedDay });
+    } else if (mode === 'month') {
+      onPeriodChange({ mode: 'month', month: selectedMonth });
+    } else if (mode === 'year') {
+      onPeriodChange({ mode: 'year', year: selectedYear });
+    } else {
+      onPeriodChange({
+        mode: 'range',
+        start: normalizedRangeStart,
+        end: normalizedRangeEnd,
+      });
+    }
+  }, [
+    mode,
+    selectedDay,
+    selectedMonth,
+    selectedYear,
+    normalizedRangeStart,
+    normalizedRangeEnd,
+    onPeriodChange,
+  ]);
 
   // Expandable Purchase Cost (Sold) panel state
   const [showCostBreakdown, setShowCostBreakdown] = useState(false);

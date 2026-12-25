@@ -18,16 +18,14 @@ import {
   BANGLADESH_DIVISIONS,
   formatBDT,
 } from '../../data/bangladeshData';
+import type { AnalyticsPeriodFilter } from './ProfitLossAnalytics';
 
 interface SalesAnalyticsChartProps {
   orders: Order[];
   isDarkMode: boolean;
   onViewAllOrders?: () => void;
+  periodFilter?: AnalyticsPeriodFilter;
 }
-
-type GranularityMode = 'daily' | 'monthly';
-type DailyRange = 14 | 30;
-type MonthlyRange = 6 | 12;
 
 interface TrendBucket {
   key: string;
@@ -48,6 +46,21 @@ interface DivisionMetric {
 }
 
 const DHAKA_TIMEZONE = 'Asia/Dhaka';
+
+const FULL_MONTH_LABELS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 const INSIDE_DHAKA_DISTRICTS = new Set(
   BANGLADESH_DISTRICTS.filter((d) => d.deliveryZone === 'inside_dhaka').map((d) =>
@@ -170,6 +183,38 @@ function formatCompactBDT(value: number): string {
   return `৳${Math.round(value)}`;
 }
 
+function parseUtcDayMs(dateStr: string): number {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return Date.UTC(y || 1970, (m || 1) - 1, d || 1);
+}
+
+function shiftDayKey(dateStr: string, delta: number): string {
+  const dt = new Date(parseUtcDayMs(dateStr) + delta * 86_400_000);
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    dt.getUTCDate()
+  ).padStart(2, '0')}`;
+}
+
+function shiftMonthKey(monthStr: string, delta: number): string {
+  const [y, m] = monthStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y || 1970, (m || 1) - 1 + delta, 1));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function getDaysInMonth(year: number, monthIndex0: number): number {
+  return new Date(Date.UTC(year, monthIndex0 + 1, 0)).getUTCDate();
+}
+
+function diffDaysInclusive(startStr: string, endStr: string): number {
+  return Math.max(1, Math.floor((parseUtcDayMs(endStr) - parseUtcDayMs(startStr)) / 86_400_000) + 1);
+}
+
+function formatDisplayDateDMY(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-');
+  if (!y || !m || !d) return dateStr;
+  return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+}
+
 interface CustomTooltipProps {
   active?: boolean;
   payload?: Array<{ payload?: TrendBucket }>;
@@ -245,49 +290,145 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
   orders,
   isDarkMode,
   onViewAllOrders,
+  periodFilter,
 }) => {
-  const [granularity, setGranularity] = useState<GranularityMode>('daily');
-  const [dailyRange, setDailyRange] = useState<DailyRange>(14);
-  const [monthlyRange, setMonthlyRange] = useState<MonthlyRange>(6);
+  const todayKey = useMemo(() => getDhakaDateParts(new Date()).dayKey, []);
   const [selectedDivision, setSelectedDivision] = useState<string>('all');
 
-  const filteredOrders = useMemo(() => {
-    if (selectedDivision === 'all') return orders;
-    return orders.filter(
-      (ord) => resolveOrderDivision(ord).toLowerCase() === selectedDivision.toLowerCase()
+  const activePeriod = useMemo<AnalyticsPeriodFilter>(() => {
+    if (periodFilter) return periodFilter;
+    return { mode: 'month', month: todayKey.slice(0, 7) };
+  }, [periodFilter, todayKey]);
+
+  const {
+    startDay,
+    endDay,
+    periodTitle,
+    periodSubtitle,
+    chartGranularity,
+    chartStartDay,
+    chartEndDay,
+  } = useMemo(() => {
+    if (activePeriod.mode === 'day') {
+      const dateStr = activePeriod.date || todayKey;
+      const dmy = formatDisplayDateDMY(dateStr);
+      return {
+        startDay: dateStr,
+        endDay: dateStr,
+        periodTitle: 'Day Net Revenue',
+        periodSubtitle: dmy,
+        chartGranularity: 'day' as const,
+        chartStartDay: shiftDayKey(dateStr, -6),
+        chartEndDay: dateStr,
+      };
+    }
+    if (activePeriod.mode === 'month') {
+      const monthStr = activePeriod.month || todayKey.slice(0, 7);
+      const [y, m] = monthStr.split('-').map(Number);
+      const monthIdx = Math.max(0, Math.min(11, (m || 1) - 1));
+      const daysInMonth = getDaysInMonth(y, monthIdx);
+      const start = `${monthStr}-01`;
+      const end = `${monthStr}-${String(daysInMonth).padStart(2, '0')}`;
+      return {
+        startDay: start,
+        endDay: end,
+        periodTitle: 'Month Net Revenue',
+        periodSubtitle: `${FULL_MONTH_LABELS[monthIdx]} ${y}`,
+        chartGranularity: 'day' as const,
+        chartStartDay: start,
+        chartEndDay: end,
+      };
+    }
+    if (activePeriod.mode === 'year') {
+      const yr = String(activePeriod.year || Number(todayKey.slice(0, 4)));
+      const start = `${yr}-01-01`;
+      const end = `${yr}-12-31`;
+      return {
+        startDay: start,
+        endDay: end,
+        periodTitle: 'Year Net Revenue',
+        periodSubtitle: `Year ${yr}`,
+        chartGranularity: 'month' as const,
+        chartStartDay: start,
+        chartEndDay: end,
+      };
+    }
+    const rawStart = activePeriod.start || todayKey;
+    const rawEnd = activePeriod.end || todayKey;
+    const [low, high] = rawStart <= rawEnd ? [rawStart, rawEnd] : [rawEnd, rawStart];
+    const span = diffDaysInclusive(low, high);
+    const granularity: 'day' | 'month' | 'year' =
+      span > 730 ? 'year' : span > 62 ? 'month' : 'day';
+    return {
+      startDay: low,
+      endDay: high,
+      periodTitle: 'Range Net Revenue',
+      periodSubtitle: `${formatDisplayDateDMY(low)} – ${formatDisplayDateDMY(high)} (${span} day${span === 1 ? '' : 's'})`,
+      chartGranularity: granularity,
+      chartStartDay: low,
+      chartEndDay: high,
+    };
+  }, [activePeriod, todayKey]);
+
+  const ordersWithDhakaParts = useMemo(() => {
+    return orders.map((ord) => {
+      const date = parseOrderDate(ord);
+      const parts = getDhakaDateParts(date);
+      return { ord, parts, division: resolveOrderDivision(ord) };
+    });
+  }, [orders]);
+
+  // Orders strictly inside the selected Day / Month / Year / Range (for KPIs, Divisions & Payment Channels)
+  const windowedAllDivisions = useMemo(() => {
+    return ordersWithDhakaParts.filter(
+      ({ parts }) => parts.dayKey >= startDay && parts.dayKey <= endDay
     );
-  }, [orders, selectedDivision]);
+  }, [ordersWithDhakaParts, startDay, endDay]);
 
-  // Build daily & monthly time series in Bangladesh Standard Time (Asia/Dhaka)
+  const filteredEntries = useMemo(() => {
+    if (selectedDivision === 'all') return windowedAllDivisions;
+    const target = selectedDivision.toLowerCase();
+    return windowedAllDivisions.filter((entry) => entry.division.toLowerCase() === target);
+  }, [windowedAllDivisions, selectedDivision]);
+
+  // Orders for the trend chart (equals windowed orders except Day mode, which shows a 7-day curve ending on the selected day)
+  const chartEntries = useMemo(() => {
+    const inChartWindow = ordersWithDhakaParts.filter(
+      ({ parts }) => parts.dayKey >= chartStartDay && parts.dayKey <= chartEndDay
+    );
+    if (selectedDivision === 'all') return inChartWindow;
+    const target = selectedDivision.toLowerCase();
+    return inChartWindow.filter((entry) => entry.division.toLowerCase() === target);
+  }, [ordersWithDhakaParts, chartStartDay, chartEndDay, selectedDivision]);
+
   const trendData = useMemo<TrendBucket[]>(() => {
-    const now = new Date();
-    const dhakaNow = getDhakaDateParts(now);
+    const buckets: TrendBucket[] = [];
+    const bucketMap = new Map<string, TrendBucket>();
 
-    if (granularity === 'daily') {
-      const buckets: TrendBucket[] = [];
-      const bucketMap = new Map<string, TrendBucket>();
-      const anchorUtcNoon = Date.UTC(dhakaNow.year, dhakaNow.month - 1, dhakaNow.day, 12, 0, 0);
+    const accumulate = (bucket: TrendBucket | undefined, ord: Order) => {
+      if (!bucket) return;
+      bucket.orders += 1;
+      if (ord.status === 'Delivered') bucket.deliveredOrders += 1;
+      if (ord.status === 'Cancelled' || ord.status === 'Returned') {
+        bucket.cancelledOrders += 1;
+      } else {
+        bucket.revenue += Number(ord.totalAmount) || 0;
+      }
+    };
 
-      for (let i = dailyRange - 1; i >= 0; i--) {
-        const d = new Date(anchorUtcNoon - i * 24 * 60 * 60 * 1000);
-        const parts = getDhakaDateParts(d);
+    if (chartGranularity === 'day') {
+      let cursor = chartStartDay;
+      while (cursor <= chartEndDay) {
+        const d = new Date(parseUtcDayMs(cursor) + 12 * 3_600_000);
         const shortLabel = new Intl.DateTimeFormat('en-US', {
           timeZone: DHAKA_TIMEZONE,
           month: 'short',
           day: 'numeric',
         }).format(d);
-        const fullLabel = new Intl.DateTimeFormat('en-US', {
-          timeZone: DHAKA_TIMEZONE,
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }).format(d);
-
         const bucket: TrendBucket = {
-          key: parts.dayKey,
+          key: cursor,
           label: shortLabel,
-          fullLabel: `${fullLabel} (BST)`,
+          fullLabel: `${formatDisplayDateDMY(cursor)} (BST)`,
           revenue: 0,
           orders: 0,
           deliveredOrders: 0,
@@ -295,74 +436,65 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
           avgOrderValue: 0,
         };
         buckets.push(bucket);
-        bucketMap.set(parts.dayKey, bucket);
+        bucketMap.set(cursor, bucket);
+        cursor = shiftDayKey(cursor, 1);
       }
-
-      for (const ord of filteredOrders) {
-        const ordDate = parseOrderDate(ord);
-        const { dayKey } = getDhakaDateParts(ordDate);
-        const bucket = bucketMap.get(dayKey);
-        if (!bucket) continue;
-        bucket.orders += 1;
-        if (ord.status === 'Delivered') bucket.deliveredOrders += 1;
-        if (ord.status === 'Cancelled' || ord.status === 'Returned') {
-          bucket.cancelledOrders += 1;
-        } else {
-          bucket.revenue += Number(ord.totalAmount) || 0;
-        }
+      for (const { ord, parts } of chartEntries) {
+        accumulate(bucketMap.get(parts.dayKey), ord);
       }
-
-      for (const b of buckets) {
-        const activeCount = Math.max(0, b.orders - b.cancelledOrders);
-        b.revenue = Math.round(b.revenue);
-        b.avgOrderValue = activeCount > 0 ? Math.round(b.revenue / activeCount) : 0;
+    } else if (chartGranularity === 'month') {
+      let cursorMonth = chartStartDay.slice(0, 7);
+      const endMonth = chartEndDay.slice(0, 7);
+      while (cursorMonth <= endMonth) {
+        const [cy, cm] = cursorMonth.split('-').map(Number);
+        const monthDate = new Date(Date.UTC(cy, (cm || 1) - 1, 15, 12, 0, 0));
+        const shortLabel = new Intl.DateTimeFormat('en-US', {
+          timeZone: DHAKA_TIMEZONE,
+          month: 'short',
+          year: '2-digit',
+        }).format(monthDate);
+        const fullLabel = new Intl.DateTimeFormat('en-US', {
+          timeZone: DHAKA_TIMEZONE,
+          month: 'long',
+          year: 'numeric',
+        }).format(monthDate);
+        const bucket: TrendBucket = {
+          key: cursorMonth,
+          label: shortLabel,
+          fullLabel,
+          revenue: 0,
+          orders: 0,
+          deliveredOrders: 0,
+          cancelledOrders: 0,
+          avgOrderValue: 0,
+        };
+        buckets.push(bucket);
+        bucketMap.set(cursorMonth, bucket);
+        cursorMonth = shiftMonthKey(cursorMonth, 1);
       }
-
-      return buckets;
-    }
-
-    // Monthly mode
-    const buckets: TrendBucket[] = [];
-    const bucketMap = new Map<string, TrendBucket>();
-    for (let i = monthlyRange - 1; i >= 0; i--) {
-      const monthDate = new Date(Date.UTC(dhakaNow.year, dhakaNow.month - 1 - i, 15, 12, 0, 0));
-      const parts = getDhakaDateParts(monthDate);
-      const shortLabel = new Intl.DateTimeFormat('en-US', {
-        timeZone: DHAKA_TIMEZONE,
-        month: 'short',
-        year: '2-digit',
-      }).format(monthDate);
-      const fullLabel = new Intl.DateTimeFormat('en-US', {
-        timeZone: DHAKA_TIMEZONE,
-        month: 'long',
-        year: 'numeric',
-      }).format(monthDate);
-
-      const bucket: TrendBucket = {
-        key: parts.monthKey,
-        label: shortLabel,
-        fullLabel,
-        revenue: 0,
-        orders: 0,
-        deliveredOrders: 0,
-        cancelledOrders: 0,
-        avgOrderValue: 0,
-      };
-      buckets.push(bucket);
-      bucketMap.set(parts.monthKey, bucket);
-    }
-
-    for (const ord of filteredOrders) {
-      const ordDate = parseOrderDate(ord);
-      const { monthKey } = getDhakaDateParts(ordDate);
-      const bucket = bucketMap.get(monthKey);
-      if (!bucket) continue;
-      bucket.orders += 1;
-      if (ord.status === 'Delivered') bucket.deliveredOrders += 1;
-      if (ord.status === 'Cancelled' || ord.status === 'Returned') {
-        bucket.cancelledOrders += 1;
-      } else {
-        bucket.revenue += Number(ord.totalAmount) || 0;
+      for (const { ord, parts } of chartEntries) {
+        accumulate(bucketMap.get(parts.monthKey), ord);
+      }
+    } else {
+      const startYr = Number(chartStartDay.slice(0, 4));
+      const endYr = Number(chartEndDay.slice(0, 4));
+      for (let yr = startYr; yr <= endYr; yr++) {
+        const yrKey = String(yr);
+        const bucket: TrendBucket = {
+          key: yrKey,
+          label: yrKey,
+          fullLabel: `Year ${yrKey}`,
+          revenue: 0,
+          orders: 0,
+          deliveredOrders: 0,
+          cancelledOrders: 0,
+          avgOrderValue: 0,
+        };
+        buckets.push(bucket);
+        bucketMap.set(yrKey, bucket);
+      }
+      for (const { ord, parts } of chartEntries) {
+        accumulate(bucketMap.get(String(parts.year)), ord);
       }
     }
 
@@ -373,31 +505,33 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
     }
 
     return buckets;
-  }, [filteredOrders, granularity, dailyRange, monthlyRange]);
+  }, [chartEntries, chartGranularity, chartStartDay, chartEndDay]);
 
+  // Period KPI summary strictly matches the active Day / Month / Year / Range filter
   const periodSummary = useMemo(() => {
     let revenue = 0;
     let totalOrders = 0;
     let delivered = 0;
     let cancelled = 0;
-
-    for (const b of trendData) {
-      revenue += b.revenue;
-      totalOrders += b.orders;
-      delivered += b.deliveredOrders;
-      cancelled += b.cancelledOrders;
-    }
-
-    const activeOrders = Math.max(0, totalOrders - cancelled);
-    const avgOrderValue = activeOrders > 0 ? Math.round(revenue / activeOrders) : 0;
-    const deliveryRate = totalOrders > 0 ? Math.round((delivered / totalOrders) * 100) : 0;
-
     let insideDhaka = 0;
     let outsideDhaka = 0;
-    for (const ord of filteredOrders) {
+
+    for (const { ord } of filteredEntries) {
+      totalOrders += 1;
+      if (ord.status === 'Delivered') delivered += 1;
+      if (ord.status === 'Cancelled' || ord.status === 'Returned') {
+        cancelled += 1;
+      } else {
+        revenue += Number(ord.totalAmount) || 0;
+      }
       if (isInsideDhakaOrder(ord)) insideDhaka += 1;
       else outsideDhaka += 1;
     }
+
+    revenue = Math.round(revenue);
+    const activeOrders = Math.max(0, totalOrders - cancelled);
+    const avgOrderValue = activeOrders > 0 ? Math.round(revenue / activeOrders) : 0;
+    const deliveryRate = totalOrders > 0 ? Math.round((delivered / totalOrders) * 100) : 0;
 
     return {
       revenue,
@@ -409,7 +543,7 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
       insideDhaka,
       outsideDhaka,
     };
-  }, [trendData, filteredOrders]);
+  }, [filteredEntries]);
 
   const divisionMetrics = useMemo<DivisionMetric[]>(() => {
     const totals = new Map<string, { orders: number; revenue: number }>();
@@ -418,19 +552,18 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
     }
 
     let allRevenue = 0;
-    for (const ord of orders) {
-      const div = resolveOrderDivision(ord);
-      const entry = totals.get(div) || { orders: 0, revenue: 0 };
+    for (const { ord, division } of windowedAllDivisions) {
+      const entry = totals.get(division) || { orders: 0, revenue: 0 };
       entry.orders += 1;
       if (ord.status !== 'Cancelled' && ord.status !== 'Returned') {
         const amt = Number(ord.totalAmount) || 0;
         entry.revenue += amt;
         allRevenue += amt;
       }
-      totals.set(div, entry);
+      totals.set(division, entry);
     }
 
-    const totalOrderCount = orders.length;
+    const totalOrderCount = windowedAllDivisions.length;
     return Array.from(totals.entries())
       .map(([division, val]) => {
         const sharePct =
@@ -447,7 +580,7 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
         };
       })
       .sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
-  }, [orders]);
+  }, [windowedAllDivisions]);
 
   const topDivision = useMemo(() => {
     return divisionMetrics.find((d) => d.orders > 0) || null;
@@ -455,29 +588,29 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
 
   const paymentSummary = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const ord of filteredOrders) {
+    for (const { ord } of filteredEntries) {
       const method = String(ord.paymentMethod || 'COD').trim();
       counts.set(method, (counts.get(method) || 0) + 1);
     }
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4);
-  }, [filteredOrders]);
+  }, [filteredEntries]);
 
   const axisTextColor = isDarkMode ? '#a3a3a3' : '#64748b';
   const gridStrokeColor = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
   const revenueStrokeColor = isDarkMode ? '#60a5fa' : '#2563eb';
   const ordersBarColor = isDarkMode ? '#34d399' : '#10b981';
 
-  const hasPeriodActivity = periodSummary.totalOrders > 0;
+  const hasChartActivity = chartEntries.length > 0;
 
   return (
     <section
       aria-label="Bangladesh Revenue and Sales Analytics"
       className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 shadow-xs space-y-6"
     >
-      {/* Header & Interactive Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-neutral-800 pb-5">
+      {/* Header & Division Filter (Period is controlled by Purchase, Sales & Profit / Loss above) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-neutral-800 pb-5">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-2xl bg-blue-600 dark:bg-neutral-100 text-white dark:text-neutral-950 flex items-center justify-center shadow-xs shrink-0">
             <BarChart3 className="w-5 h-5" />
@@ -494,102 +627,16 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
               <span>
                 {selectedDivision === 'all' ? 'All 8 Divisions' : `${selectedDivision} Division`}
               </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-bold text-blue-700 dark:text-neutral-200">
+                {periodSubtitle}
+              </span>
             </p>
           </div>
         </div>
 
-        {/* Single-line segmented controls & division filter */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Daily / Monthly Switch */}
-          <div
-            role="group"
-            aria-label="Chart granularity"
-            className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-neutral-800 border border-slate-200/80 dark:border-neutral-700"
-          >
-            <button
-              type="button"
-              onClick={() => setGranularity('daily')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                granularity === 'daily'
-                  ? 'bg-white dark:bg-neutral-950 text-blue-700 dark:text-neutral-100 shadow-2xs'
-                  : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
-              }`}
-            >
-              Daily Trends
-            </button>
-            <button
-              type="button"
-              onClick={() => setGranularity('monthly')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                granularity === 'monthly'
-                  ? 'bg-white dark:bg-neutral-950 text-blue-700 dark:text-neutral-100 shadow-2xs'
-                  : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
-              }`}
-            >
-              Monthly Trends
-            </button>
-          </div>
-
-          {/* Window Length Sub-toggle */}
-          <div
-            role="group"
-            aria-label="Timeframe window"
-            className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-neutral-800 border border-slate-200/80 dark:border-neutral-700"
-          >
-            {granularity === 'daily' ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setDailyRange(14)}
-                  className={`px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    dailyRange === 14
-                      ? 'bg-white dark:bg-neutral-950 text-slate-900 dark:text-neutral-100 shadow-2xs'
-                      : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  14 Days
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDailyRange(30)}
-                  className={`px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    dailyRange === 30
-                      ? 'bg-white dark:bg-neutral-950 text-slate-900 dark:text-neutral-100 shadow-2xs'
-                      : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  30 Days
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setMonthlyRange(6)}
-                  className={`px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    monthlyRange === 6
-                      ? 'bg-white dark:bg-neutral-950 text-slate-900 dark:text-neutral-100 shadow-2xs'
-                      : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  6 Months
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMonthlyRange(12)}
-                  className={`px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    monthlyRange === 12
-                      ? 'bg-white dark:bg-neutral-950 text-slate-900 dark:text-neutral-100 shadow-2xs'
-                      : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  12 Months
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Division Selector */}
+        {/* Division Selector */}
+        <div className="flex items-center shrink-0">
           <select
             aria-label="Filter analytics by Bangladesh division"
             value={selectedDivision}
@@ -606,17 +653,17 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
         </div>
       </div>
 
-      {/* Period Summary Strip (Unboxed Typography with Tabular Numerals) */}
+      {/* Period Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pb-5 border-b border-slate-100 dark:border-neutral-800">
         <div>
           <span className="text-[11px] font-bold text-slate-500 dark:text-neutral-400 uppercase tracking-wider block">
-            {granularity === 'daily' ? `Last ${dailyRange}D` : `Last ${monthlyRange}M`} Net Revenue
+            {periodTitle}
           </span>
           <span className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-neutral-100 tabular-nums mt-1 block">
             {formatBDT(periodSummary.revenue)}
           </span>
           <span className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 block tabular-nums">
-            Excludes cancelled &amp; returned
+            {periodSubtitle} · excl. cancelled
           </span>
         </div>
 
@@ -751,15 +798,15 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
               </ComposedChart>
             </ResponsiveContainer>
 
-            {!hasPeriodActivity && (
+            {!hasChartActivity && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-4">
                 <div className="pointer-events-auto max-w-sm rounded-2xl bg-white/95 dark:bg-neutral-900/95 border border-slate-200 dark:border-neutral-700 px-4 py-3.5 text-center shadow-sm backdrop-blur-xs space-y-2">
                   <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-neutral-100">
                     <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span>No orders recorded in this window</span>
+                    <span>No orders recorded in this period</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-neutral-400 leading-relaxed">
-                    Daily and monthly Bangladesh order curves populate live as customer orders are placed.
+                    Change the Day, Month, Year, or Range in Purchase, Sales &amp; Profit / Loss above to inspect another period.
                   </p>
                   <div className="flex items-center justify-center gap-2 pt-1">
                     {selectedDivision !== 'all' ? (
@@ -815,10 +862,7 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
                   horizontal={false}
                   stroke={gridStrokeColor}
                 />
-                <XAxis
-                  type="number"
-                  hide
-                />
+                <XAxis type="number" hide />
                 <YAxis
                   type="category"
                   dataKey="division"
@@ -865,7 +909,7 @@ export const SalesAnalyticsChart: React.FC<SalesAnalyticsChartProps> = ({
           {/* Payment Channel Share Footer */}
           <div className="pt-3 mt-2 border-t border-slate-100 dark:border-neutral-800 space-y-1.5">
             <span className="text-[11px] font-bold text-slate-500 dark:text-neutral-400 uppercase tracking-wider block">
-              Payment Channels ({filteredOrders.length} orders)
+              Payment Channels ({filteredEntries.length} orders)
             </span>
             {paymentSummary.length === 0 ? (
               <p className="text-[11px] text-slate-500 dark:text-neutral-400">
